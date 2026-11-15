@@ -1,53 +1,248 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
 import { useBookingStore } from '@/store/bookingStore';
+import { Seat, SeatType } from '@/types/booking';
+import { formatCurrency } from '@/utils/formatters';
+import { GoldenButton } from '@/components/common/GoldenButton';
+
+interface CabinSeatConfig {
+  number: string;
+  row: number;
+  col: string;
+  type: SeatType;
+  price: number;
+  extraLegroom?: boolean;
+}
+
+const CABIN_ROWS: {
+  row: number;
+  label: string;
+  type: SeatType;
+  seats: (CabinSeatConfig | null)[];
+}[] = [
+  // First Class Private Suites (1-2-1)
+  {
+    row: 1,
+    label: 'FIRST CLASS PRIVATE SUITES',
+    type: 'first_suite',
+    seats: [
+      { number: '1A', row: 1, col: 'A', type: 'first_suite', price: 150, extraLegroom: true },
+      null,
+      { number: '1C', row: 1, col: 'C', type: 'first_suite', price: 120, extraLegroom: true },
+      { number: '1D', row: 1, col: 'D', type: 'first_suite', price: 120, extraLegroom: true },
+      null,
+      { number: '1F', row: 1, col: 'F', type: 'first_suite', price: 150, extraLegroom: true },
+    ],
+  },
+  {
+    row: 2,
+    label: 'FIRST CLASS PRIVATE SUITES',
+    type: 'first_suite',
+    seats: [
+      { number: '2A', row: 2, col: 'A', type: 'first_suite', price: 150, extraLegroom: true },
+      null,
+      { number: '2C', row: 2, col: 'C', type: 'first_suite', price: 120, extraLegroom: true },
+      { number: '2D', row: 2, col: 'D', type: 'first_suite', price: 120, extraLegroom: true },
+      null,
+      { number: '2F', row: 2, col: 'F', type: 'first_suite', price: 150, extraLegroom: true },
+    ],
+  },
+  // Business Class (1-2-1)
+  {
+    row: 3,
+    label: 'BUSINESS CLASS CABIN',
+    type: 'premium',
+    seats: [
+      { number: '3A', row: 3, col: 'A', type: 'premium', price: 75, extraLegroom: true },
+      null,
+      { number: '3C', row: 3, col: 'C', type: 'premium', price: 60, extraLegroom: true },
+      { number: '3D', row: 3, col: 'D', type: 'premium', price: 60, extraLegroom: true },
+      null,
+      { number: '3F', row: 3, col: 'F', type: 'premium', price: 75, extraLegroom: true },
+    ],
+  },
+  {
+    row: 4,
+    label: 'BUSINESS CLASS CABIN',
+    type: 'premium',
+    seats: [
+      { number: '4A', row: 4, col: 'A', type: 'premium', price: 75, extraLegroom: true },
+      null,
+      { number: '4C', row: 4, col: 'C', type: 'premium', price: 60, extraLegroom: true },
+      { number: '4D', row: 4, col: 'D', type: 'premium', price: 60, extraLegroom: true },
+      null,
+      { number: '4F', row: 4, col: 'F', type: 'premium', price: 75, extraLegroom: true },
+    ],
+  },
+  // Emergency Exit Row with Extra Legroom
+  {
+    row: 5,
+    label: 'EMERGENCY EXIT ROW (EXTRA LEGROOM)',
+    type: 'exit_row',
+    seats: [
+      { number: '5A', row: 5, col: 'A', type: 'exit_row', price: 40, extraLegroom: true },
+      { number: '5B', row: 5, col: 'B', type: 'exit_row', price: 40, extraLegroom: true },
+      null,
+      null,
+      { number: '5E', row: 5, col: 'E', type: 'exit_row', price: 40, extraLegroom: true },
+      { number: '5F', row: 5, col: 'F', type: 'exit_row', price: 40, extraLegroom: true },
+    ],
+  },
+  // Economy Standard
+  {
+    row: 6,
+    label: 'MAIN CABIN',
+    type: 'standard',
+    seats: [
+      { number: '6A', row: 6, col: 'A', type: 'standard', price: 0 },
+      { number: '6B', row: 6, col: 'B', type: 'standard', price: 0 },
+      null,
+      null,
+      { number: '6E', row: 6, col: 'E', type: 'standard', price: 0 },
+      { number: '6F', row: 6, col: 'F', type: 'standard', price: 0 },
+    ],
+  },
+  {
+    row: 7,
+    label: 'MAIN CABIN',
+    type: 'standard',
+    seats: [
+      { number: '7A', row: 7, col: 'A', type: 'standard', price: 0 },
+      { number: '7B', row: 7, col: 'B', type: 'standard', price: 0 },
+      null,
+      null,
+      { number: '7E', row: 7, col: 'E', type: 'standard', price: 0 },
+      { number: '7F', row: 7, col: 'F', type: 'standard', price: 0 },
+    ],
+  },
+];
+
+const OCCUPIED_SEAT_NUMBERS = ['1C', '2F', '3A', '4D', '6B', '7E'];
 
 export default function SeatSelectionScreen() {
   const router = useRouter();
-  const { toggleSeatSelection, selectedSeats } = useBookingStore();
+  const { passengers, selectedSeats, toggleSeatSelection } = useBookingStore();
 
-  const [chosenSeat, setChosenSeat] = useState<string>('2A');
+  const totalPassengers = passengers.length > 0 ? passengers.length : 1;
+  const [activePassengerIndex, setActivePassengerIndex] = useState(0);
 
-  const rows = [
-    { row: 1, seats: ['1A', '1B', null, '1E', '1F'], type: 'first' },
-    { row: 2, seats: ['2A', '2B', null, '2E', '2F'], type: 'first' },
-    { row: 3, seats: ['3A', '3B', null, '3E', '3F'], type: 'business' },
-    { row: 4, seats: ['4A', '4B', null, '4E', '4F'], type: 'business' },
-    { row: 5, seats: ['5A', '5B', null, '5E', '5F'], type: 'exit' },
-    { row: 6, seats: ['6A', '6B', null, '6E', '6F'], type: 'economy' },
-    { row: 7, seats: ['7A', '7B', null, '7E', '7F'], type: 'economy' },
-  ];
+  // Map of passengerIndex -> Seat
+  const [assignedSeats, setAssignedSeats] = useState<Record<number, Seat>>(() => {
+    const map: Record<number, Seat> = {};
+    if (selectedSeats.length > 0) {
+      selectedSeats.forEach((seat, idx) => {
+        if (idx < totalPassengers) {
+          map[idx] = seat;
+        }
+      });
+    } else {
+      // Default initial pick for Passenger 1: Suite 2A
+      map[0] = {
+        id: 'seat_2A',
+        number: '2A',
+        row: 2,
+        column: 'A',
+        type: 'first_suite',
+        class: 'first',
+        price: 150,
+        status: 'selected',
+        extraLegroom: true,
+      };
+    }
+    return map;
+  });
 
-  const occupiedSeats = ['1B', '3E', '4F', '6A'];
+  const handleSeatClick = (seatConfig: CabinSeatConfig) => {
+    if (OCCUPIED_SEAT_NUMBERS.includes(seatConfig.number)) {
+      Alert.alert('Seat Unavailable', `Suite ${seatConfig.number} is already occupied.`);
+      return;
+    }
 
-  const handleSelectSeat = (seatNum: string) => {
-    if (occupiedSeats.includes(seatNum)) return;
-    setChosenSeat(seatNum);
+    const currentSeatForPassenger = assignedSeats[activePassengerIndex];
+
+    // If tapping the already selected seat for this passenger, unselect it
+    if (currentSeatForPassenger?.number === seatConfig.number) {
+      const nextMap = { ...assignedSeats };
+      delete nextMap[activePassengerIndex];
+      setAssignedSeats(nextMap);
+      return;
+    }
+
+    // Check if another passenger already claimed this seat
+    const alreadyClaimedByOther = Object.entries(assignedSeats).find(
+      ([idxStr, s]) => parseInt(idxStr) !== activePassengerIndex && s.number === seatConfig.number
+    );
+
+    if (alreadyClaimedByOther) {
+      Alert.alert(
+        'Seat Claimed',
+        `Suite ${seatConfig.number} is already selected for Guest ${parseInt(alreadyClaimedByOther[0]) + 1}.`
+      );
+      return;
+    }
+
+    const newSeat: Seat = {
+      id: `seat_${seatConfig.number}`,
+      number: seatConfig.number,
+      row: seatConfig.row,
+      column: seatConfig.col,
+      type: seatConfig.type,
+      class: seatConfig.type === 'first_suite' ? 'first' : 'business',
+      price: seatConfig.price,
+      status: 'selected',
+      extraLegroom: seatConfig.extraLegroom,
+    };
+
+    setAssignedSeats((prev) => ({
+      ...prev,
+      [activePassengerIndex]: newSeat,
+    }));
+
+    // Auto advance to next passenger if multiple passengers
+    if (activePassengerIndex < totalPassengers - 1) {
+      setActivePassengerIndex(activePassengerIndex + 1);
+    }
+  };
+
+  const calculateTotalSeatPrice = () => {
+    return Object.values(assignedSeats).reduce((acc, s) => acc + s.price, 0);
   };
 
   const handleContinue = () => {
-    toggleSeatSelection({
-      id: `seat_${chosenSeat}`,
-      number: chosenSeat,
-      row: parseInt(chosenSeat),
-      column: chosenSeat.slice(-1),
-      type: 'first_suite',
-      class: 'first',
-      price: 150,
-      status: 'selected',
-    });
+    const seatsArray = Object.values(assignedSeats);
+    if (seatsArray.length === 0) {
+      Alert.alert('Select a Seat', 'Please select a suite or seat to continue.');
+      return;
+    }
+
+    // Clear and re-populate seats in store
+    seatsArray.forEach((seat) => toggleSeatSelection(seat));
     router.push('/add-ons');
   };
+
+  const currentPassenger = passengers[activePassengerIndex] || {
+    firstName: 'Alexander',
+    lastName: 'Wright',
+  };
+
+  const currentPassengerSeat = assignedSeats[activePassengerIndex];
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <LinearGradient
-        colors={['#141108', '#080808']}
+        colors={['#161309', '#080808']}
         style={StyleSheet.absoluteFill}
       />
 
@@ -57,101 +252,228 @@ export default function SeatSelectionScreen() {
           <TouchableOpacity
             onPress={() => router.back()}
             style={styles.backButton}
-            hitSlop={10}>
-            <Ionicons name="arrow-back" size={22} color={Colors.text} />
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+            <Ionicons name="arrow-back" size={20} color={Colors.text} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Select Your Suite / Seat</Text>
+
+          <View style={styles.headerTitleContainer}>
+            <Text style={styles.headerTitle}>Select Suites & Seats</Text>
+            <Text style={styles.headerSub}>Step 2 of 3 • Boeing 777-9X</Text>
+          </View>
+
           <View style={{ width: 40 }} />
         </View>
 
+        {/* Guest Switcher Bar */}
+        <View style={styles.passengerBar}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.passengerRow}>
+            {Array.from({ length: totalPassengers }).map((_, idx) => {
+              const guest = passengers[idx];
+              const seat = assignedSeats[idx];
+              const isSelected = activePassengerIndex === idx;
+
+              return (
+                <TouchableOpacity
+                  key={idx}
+                  onPress={() => setActivePassengerIndex(idx)}
+                  style={[
+                    styles.guestPill,
+                    isSelected && styles.guestPillActive,
+                  ]}>
+                  <Ionicons
+                    name="person"
+                    size={14}
+                    color={isSelected ? '#080808' : Colors.primary}
+                  />
+                  <Text
+                    style={[
+                      styles.guestName,
+                      isSelected && styles.guestNameActive,
+                    ]}>
+                    {guest?.firstName ? guest.firstName : `Guest ${idx + 1}`}
+                  </Text>
+                  <View
+                    style={[
+                      styles.guestSeatBadge,
+                      isSelected && styles.guestSeatBadgeActive,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.guestSeatText,
+                        isSelected && styles.guestSeatTextActive,
+                      ]}>
+                      {seat ? seat.number : 'No Seat'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+
         {/* Legend */}
-        <View style={styles.legendRow}>
+        <View style={styles.legendContainer}>
           <View style={styles.legendItem}>
-            <View style={[styles.legendBox, { backgroundColor: Colors.seatAvailable }]} />
-            <Text style={styles.legendText}>Available</Text>
+            <View style={[styles.legendBox, styles.seatAvailable]} />
+            <Text style={styles.legendLabel}>Available</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendBox, { backgroundColor: Colors.primary }]} />
-            <Text style={styles.legendText}>Selected</Text>
+            <View style={[styles.legendBox, styles.seatSelected]} />
+            <Text style={styles.legendLabel}>Selected</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendBox, { backgroundColor: '#181818', opacity: 0.4 }]} />
-            <Text style={styles.legendText}>Occupied</Text>
+            <View style={[styles.legendBox, styles.seatOccupied]} />
+            <Text style={styles.legendLabel}>Occupied</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendBox, styles.seatExit]} />
+            <Text style={styles.legendLabel}>Exit Row</Text>
           </View>
         </View>
 
+        {/* Interactive Cabin Scroll */}
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}>
-          {/* Airplane Fuselage Outline */}
+          {/* Airplane Fuselage */}
           <View style={styles.fuselage}>
+            {/* Cockpit Nose */}
             <View style={styles.cockpit}>
-              <Ionicons name="airplane" size={28} color={Colors.primary} />
-              <Text style={styles.cockpitText}>FIRST CLASS CABIN</Text>
+              <Ionicons name="airplane" size={32} color={Colors.primary} />
+              <Text style={styles.cockpitText}>FRONT OF AIRCRAFT • NOSE</Text>
             </View>
 
-            {/* Seat Map Rows */}
-            <View style={styles.seatsContainer}>
-              {rows.map((rowItem) => (
-                <View key={rowItem.row} style={styles.rowWrapper}>
-                  <Text style={styles.rowNumber}>{rowItem.row}</Text>
-                  <View style={styles.rowSeats}>
-                    {rowItem.seats.map((seat, index) => {
-                      if (!seat) {
-                        return <View key={`aisle_${index}`} style={styles.aisle} />;
-                      }
+            {/* Cabin Rows */}
+            <View style={styles.cabin}>
+              {CABIN_ROWS.map((rowItem, rIdx) => {
+                const isFirstOfSection =
+                  rIdx === 0 || CABIN_ROWS[rIdx - 1].type !== rowItem.type;
 
-                      const isOccupied = occupiedSeats.includes(seat);
-                      const isSelected = chosenSeat === seat;
+                return (
+                  <View key={rowItem.row} style={styles.rowBlock}>
+                    {isFirstOfSection && (
+                      <View style={styles.cabinDivider}>
+                        <View style={styles.dividerLine} />
+                        <Text style={styles.cabinSectionTitle}>{rowItem.label}</Text>
+                        <View style={styles.dividerLine} />
+                      </View>
+                    )}
 
-                      return (
-                        <TouchableOpacity
-                          key={seat}
-                          disabled={isOccupied}
-                          onPress={() => handleSelectSeat(seat)}
-                          style={[
-                            styles.seatBox,
-                            isOccupied && styles.seatOccupied,
-                            isSelected && styles.seatSelected,
-                          ]}>
-                          <Text
-                            style={[
-                              styles.seatNumberText,
-                              isSelected && styles.seatNumberTextSelected,
-                              isOccupied && styles.seatNumberTextOccupied,
-                            ]}>
-                            {seat}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
+                    <View style={styles.rowInner}>
+                      {/* Left Column Label */}
+                      <Text style={styles.rowNumber}>{rowItem.row}</Text>
+
+                      {/* Seats */}
+                      <View style={styles.seatsRow}>
+                        {rowItem.seats.map((seatConfig, sIdx) => {
+                          if (!seatConfig) {
+                            return (
+                              <View
+                                key={`aisle_${rowItem.row}_${sIdx}`}
+                                style={styles.aisle}
+                              />
+                            );
+                          }
+
+                          const isOccupied = OCCUPIED_SEAT_NUMBERS.includes(seatConfig.number);
+                          const isClaimedByAny = Object.values(assignedSeats).some(
+                            (s) => s.number === seatConfig.number
+                          );
+                          const isSelectedByCurrent =
+                            currentPassengerSeat?.number === seatConfig.number;
+
+                          return (
+                            <TouchableOpacity
+                              key={seatConfig.number}
+                              onPress={() => handleSeatClick(seatConfig)}
+                              disabled={isOccupied}
+                              activeOpacity={0.75}
+                              style={[
+                                styles.seat,
+                                isOccupied && styles.seatOccupied,
+                                isClaimedByAny && styles.seatSelected,
+                                isSelectedByCurrent && styles.seatSelectedGlow,
+                                seatConfig.type === 'exit_row' && !isClaimedByAny && styles.seatExitRow,
+                              ]}>
+                              {seatConfig.type === 'first_suite' && !isOccupied && !isClaimedByAny && (
+                                <Ionicons
+                                  name="diamond-outline"
+                                  size={10}
+                                  color={Colors.primary}
+                                  style={styles.suiteIcon}
+                                />
+                              )}
+                              <Text
+                                style={[
+                                  styles.seatText,
+                                  isOccupied && styles.seatTextOccupied,
+                                  isClaimedByAny && styles.seatTextSelected,
+                                ]}>
+                                {seatConfig.number}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+
+                      {/* Right Column Label */}
+                      <Text style={styles.rowNumber}>{rowItem.row}</Text>
+                    </View>
                   </View>
-                </View>
-              ))}
+                );
+              })}
             </View>
           </View>
         </ScrollView>
 
+        {/* Selected Seat Details Info Card */}
+        {currentPassengerSeat && (
+          <View style={styles.seatInfoBar}>
+            <View style={styles.seatInfoLeft}>
+              <View style={styles.seatInfoBadge}>
+                <Text style={styles.seatInfoNumber}>{currentPassengerSeat.number}</Text>
+              </View>
+              <View>
+                <Text style={styles.seatInfoTitle}>
+                  {currentPassengerSeat.type === 'first_suite'
+                    ? 'First Class Royal Suite'
+                    : currentPassengerSeat.type === 'exit_row'
+                    ? 'Emergency Exit (Extra Legroom)'
+                    : 'Luxury Cabin Seat'}
+                </Text>
+                <Text style={styles.seatInfoSub}>
+                  Assigned to {currentPassenger.firstName || 'Guest'}
+                  {currentPassengerSeat.price > 0
+                    ? ` • +${formatCurrency(currentPassengerSeat.price)}`
+                    : ' • Included'}
+                </Text>
+              </View>
+            </View>
+
+            <Ionicons name="checkmark-circle" size={24} color={Colors.primary} />
+          </View>
+        )}
+
         {/* Bottom CTA Bar */}
         <View style={styles.bottomBar}>
           <View>
-            <Text style={styles.selectedSeatLabel}>SUITE SELECTED</Text>
-            <Text style={styles.selectedSeatValue}>{chosenSeat} • Window Luxury</Text>
+            <Text style={styles.totalSeatsLabel}>TOTAL SEAT SURCHARGE</Text>
+            <Text style={styles.totalSeatsPrice}>
+              +{formatCurrency(calculateTotalSeatPrice())}
+            </Text>
           </View>
 
-          <TouchableOpacity
+          <GoldenButton
+            title="Proceed to Add-ons"
             onPress={handleContinue}
-            activeOpacity={0.85}
-            style={styles.continueButton}>
-            <LinearGradient
-              colors={['#F5D76E', '#D4AF37', '#B38F1F']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.continueGradient}>
-              <Text style={styles.continueText}>Add-ons</Text>
-              <Ionicons name="arrow-forward" size={16} color="#080808" />
-            </LinearGradient>
-          </TouchableOpacity>
+            rightIcon="arrow-forward"
+            size="md"
+            style={{ width: 'auto', minWidth: 190 }}
+            fullWidth={false}
+          />
         </View>
       </View>
     </SafeAreaView>
@@ -168,12 +490,13 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.base,
     borderBottomWidth: 1,
     borderColor: Colors.border,
+    backgroundColor: '#0A0A0A',
   },
   backButton: {
     width: 40,
@@ -185,32 +508,97 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  headerTitleContainer: {
+    alignItems: 'center',
+  },
   headerTitle: {
     ...Typography.title,
     color: Colors.text,
+    fontWeight: '700',
   },
-  legendRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: Spacing.lg,
-    paddingVertical: Spacing.md,
+  headerSub: {
+    ...Typography.caption,
+    color: Colors.primary,
+    fontSize: 10,
+    marginTop: 2,
+  },
+  passengerBar: {
+    backgroundColor: '#0D0D0D',
     borderBottomWidth: 1,
     borderColor: Colors.border,
+  },
+  passengerRow: {
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  guestPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.card,
+    borderRadius: BorderRadius.pill,
+    paddingLeft: Spacing.md,
+    paddingRight: 4,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 6,
+  },
+  guestPillActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  guestName: {
+    ...Typography.caption,
+    color: Colors.text,
+    fontWeight: '700',
+    fontSize: 11,
+  },
+  guestNameActive: {
+    color: '#080808',
+  },
+  guestSeatBadge: {
+    backgroundColor: Colors.inputBackground,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+    borderRadius: BorderRadius.pill,
+  },
+  guestSeatBadgeActive: {
+    backgroundColor: '#080808',
+  },
+  guestSeatText: {
+    ...Typography.caption,
+    color: Colors.primary,
+    fontWeight: '800',
+    fontSize: 10,
+  },
+  guestSeatTextActive: {
+    color: Colors.primary,
+  },
+  legendContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.base,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: '#080808',
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   legendBox: {
-    width: 14,
-    height: 14,
-    borderRadius: 4,
+    width: 12,
+    height: 12,
+    borderRadius: 3,
   },
-  legendText: {
+  legendLabel: {
     ...Typography.caption,
     color: Colors.textSecondary,
-    fontSize: 11,
+    fontSize: 10,
   },
   scrollContent: {
     paddingHorizontal: Spacing.xl,
@@ -219,29 +607,51 @@ const styles = StyleSheet.create({
   },
   fuselage: {
     width: '100%',
-    maxWidth: 380,
+    maxWidth: 390,
     backgroundColor: Colors.card,
     borderRadius: BorderRadius.xl,
     borderWidth: 1,
     borderColor: Colors.borderGold,
     paddingVertical: Spacing.xl,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.base,
   },
   cockpit: {
     alignItems: 'center',
     marginBottom: Spacing.xl,
-    gap: Spacing.xs,
+    gap: 4,
   },
   cockpitText: {
     ...Typography.caption,
     color: Colors.primary,
     letterSpacing: 2,
-    fontWeight: '700',
+    fontWeight: '800',
+    fontSize: 10,
   },
-  seatsContainer: {
+  cabin: {
     gap: Spacing.md,
   },
-  rowWrapper: {
+  rowBlock: {
+    gap: Spacing.sm,
+  },
+  cabinDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: 'rgba(212, 175, 55, 0.25)',
+  },
+  cabinSectionTitle: {
+    ...Typography.caption,
+    color: Colors.primary,
+    letterSpacing: 1.5,
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  rowInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -249,46 +659,112 @@ const styles = StyleSheet.create({
   rowNumber: {
     ...Typography.caption,
     color: Colors.textMuted,
+    fontSize: 11,
+    fontWeight: '700',
     width: 18,
+    textAlign: 'center',
   },
-  rowSeats: {
+  seatsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: Spacing.xs,
   },
   aisle: {
-    width: 24,
+    width: 22,
   },
-  seatBox: {
-    width: 44,
-    height: 44,
+  seat: {
+    width: 42,
+    height: 42,
     borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.seatAvailable,
+    backgroundColor: Colors.inputBackground,
     borderWidth: 1,
     borderColor: Colors.border,
     justifyContent: 'center',
     alignItems: 'center',
+    position: 'relative',
+  },
+  seatAvailable: {
+    backgroundColor: Colors.inputBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   seatOccupied: {
-    backgroundColor: '#161616',
-    borderColor: '#202020',
+    backgroundColor: '#121212',
+    borderColor: '#1C1C1C',
     opacity: 0.35,
   },
   seatSelected: {
     backgroundColor: Colors.primary,
     borderColor: Colors.primaryLight,
   },
-  seatNumberText: {
+  seatSelectedGlow: {
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  seatExit: {
+    backgroundColor: 'rgba(255, 159, 10, 0.15)',
+    borderWidth: 1,
+    borderColor: Colors.warning,
+  },
+  seatExitRow: {
+    borderColor: 'rgba(255, 159, 10, 0.5)',
+    backgroundColor: 'rgba(255, 159, 10, 0.08)',
+  },
+  suiteIcon: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+  },
+  seatText: {
     ...Typography.caption,
     color: Colors.text,
-    fontWeight: '600',
+    fontWeight: '700',
+    fontSize: 11,
   },
-  seatNumberTextSelected: {
+  seatTextOccupied: {
+    color: Colors.textMuted,
+  },
+  seatTextSelected: {
     color: '#080808',
     fontWeight: '800',
   },
-  seatNumberTextOccupied: {
-    color: Colors.textMuted,
+  seatInfoBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#151410',
+    borderTopWidth: 1,
+    borderColor: Colors.borderGold,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.sm,
+  },
+  seatInfoLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  seatInfoBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: Colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  seatInfoNumber: {
+    ...Typography.body,
+    fontWeight: '800',
+    color: '#080808',
+  },
+  seatInfoTitle: {
+    ...Typography.bodySmall,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  seatInfoSub: {
+    ...Typography.caption,
+    color: Colors.textSecondary,
+    fontSize: 10,
   },
   bottomBar: {
     flexDirection: 'row',
@@ -300,31 +776,16 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: Colors.border,
   },
-  selectedSeatLabel: {
+  totalSeatsLabel: {
     ...Typography.caption,
     color: Colors.textMuted,
-    fontSize: 10,
+    fontSize: 9,
     letterSpacing: 1,
+    fontWeight: '700',
   },
-  selectedSeatValue: {
-    ...Typography.title,
+  totalSeatsPrice: {
+    ...Typography.h2,
     color: Colors.primary,
-    fontWeight: '700',
-  },
-  continueButton: {
-    borderRadius: BorderRadius.md,
-    overflow: 'hidden',
-  },
-  continueGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
-    gap: Spacing.xs,
-  },
-  continueText: {
-    ...Typography.button,
-    color: '#080808',
-    fontWeight: '700',
+    fontWeight: '800',
   },
 });
