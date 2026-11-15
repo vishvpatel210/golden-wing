@@ -6,8 +6,10 @@ export interface User {
   avatar?: string;
   passportNumber?: string;
   frequentFlyerNumber?: string;
+  membershipTier?: string;
+  points?: number;
   dateOfBirth?: string;
-  gender?: 'male' | 'female' | 'other';
+  gender?: 'male' | 'female' | 'other' | 'prefer_not_to_say';
   createdAt?: string;
 }
 

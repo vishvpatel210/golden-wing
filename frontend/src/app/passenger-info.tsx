@@ -40,7 +40,7 @@ export default function PassengerInfoScreen() {
           id: `p_1`,
           firstName: user.name.split(' ')[0] || 'Alexander',
           lastName: user.name.split(' ').slice(1).join(' ') || 'Wright',
-          gender: user.gender || 'male',
+          gender: user.gender === 'female' ? 'female' : user.gender === 'other' ? 'other' : 'male',
           dateOfBirth: user.dateOfBirth || '1992-06-15',
           email: user.email || 'alexander@goldenwing.luxury',
           phone: user.phone || '+1 555 234 5678',

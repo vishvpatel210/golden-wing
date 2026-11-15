@@ -16,6 +16,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
 import { useAuthStore } from '@/store/authStore';
+import { authService } from '@/services/authService';
 import { registerSchema, RegisterFormData } from '@/utils/validation';
 import { GoldenButton } from '@/components/common/GoldenButton';
 import { GoldenInput } from '@/components/common/GoldenInput';
@@ -52,16 +53,19 @@ export default function RegisterScreen() {
     setIsSubmitting(true);
 
     try {
-      const newUser = {
-        id: `usr_${Date.now()}`,
-        name: data.name,
+      const parts = data.name.trim().split(' ');
+      const firstName = parts[0] || 'Member';
+      const lastName = parts.slice(1).join(' ') || 'VIP';
+
+      const { token, user } = await authService.register({
+        firstName,
+        lastName,
         email: data.email,
         phone: data.phone,
-        frequentFlyerNumber: `GW-${Math.floor(100000 + Math.random() * 900000)}`,
-        createdAt: new Date().toISOString(),
-      };
+        password: data.password,
+      });
 
-      await login(`goldenwing_jwt_token_${Date.now()}`, newUser);
+      await login(token, user);
       router.replace('/(tabs)/index');
     } catch {
       setAuthError('Registration could not be completed. Please try again.');

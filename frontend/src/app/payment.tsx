@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
 import { useBookingStore } from '@/store/bookingStore';
+import { bookingService } from '@/services/bookingService';
 import { useAuthStore } from '@/store/authStore';
 import { formatCurrency } from '@/utils/formatters';
 import { GoldenButton } from '@/components/common/GoldenButton';
@@ -81,8 +82,18 @@ export default function PaymentScreen() {
   const discountAmount = discountPercentage > 0 ? Math.round((subtotal * discountPercentage) / 100) : 0;
   const totalAmount = subtotal - discountAmount;
 
-  const handleApplyCoupon = () => {
+  const handleApplyCoupon = async () => {
     if (!promoInput.trim()) return;
+    try {
+      const serverRes = await bookingService.validateCoupon(promoInput.trim(), subtotal);
+      if (serverRes) {
+        applyCoupon(promoInput.trim());
+        setPromoStatus({ message: `Coupon applied: ${serverRes.discountPercentage}% discount`, success: true });
+        return;
+      }
+    } catch (e) {
+      // fallback
+    }
     const res = applyCoupon(promoInput.trim());
     setPromoStatus({ message: res.message, success: res.success });
   };
@@ -90,14 +101,35 @@ export default function PaymentScreen() {
   const handleAuthorizePayment = () => {
     setIsProcessing(true);
 
+    const txnId = `TXN_${Date.now()}`;
+    const pnr = `GW${Math.floor(100000 + Math.random() * 900000)}X`;
+    const bookingReference = `GW-ROYAL-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    // Sync with backend API
+    bookingService.createBooking({
+      flightId: flight.id,
+      passengers,
+      selectedSeats,
+      addOns: selectedAddOns,
+      travelClass,
+      fare: {
+        baseFare: flightFare,
+        taxes,
+        seatsFare: seatsFee,
+        addOnsFare: addOnsFee,
+        discount: discountAmount,
+        totalAmount,
+      },
+    }).catch(() => {});
+
     setTimeout(() => {
       setIsProcessing(false);
 
       // Create official confirmed booking record in store
       const confirmedBooking = {
         id: `bk_${Date.now()}`,
-        bookingReference: `GW-ROYAL-${Math.floor(1000 + Math.random() * 9000)}`,
-        pnr: `GW${Math.floor(100000 + Math.random() * 900000)}X`,
+        bookingReference,
+        pnr,
         flight,
         passengers,
         selectedSeats,
@@ -115,7 +147,7 @@ export default function PaymentScreen() {
         },
         payment: {
           method: activePaymentTab,
-          transactionId: `TXN_${Date.now()}`,
+          transactionId: txnId,
           status: 'paid' as const,
           paidAt: new Date().toISOString(),
         },

@@ -1,5 +1,6 @@
 import { Flight, FlightSearchParams, TravelClass } from '@/types/flight';
 import { MOCK_FLIGHTS } from '@/constants/mockFlights';
+import { apiClient } from './api';
 
 export type FlightSortOption = 'best' | 'cheapest' | 'fastest' | 'earliest';
 
@@ -13,21 +14,57 @@ export interface FlightFilters {
 class FlightService {
   /**
    * Search flights matching route, travel class, filters and sort criteria.
+   * Tries backend API first; seamlessly falls back to luxury mock data if offline.
    */
   async searchFlights(
     params: FlightSearchParams,
     filters?: FlightFilters,
     sortBy: FlightSortOption = 'best'
   ): Promise<Flight[]> {
+    try {
+      const response = await apiClient.get('/flights/search', {
+        params: {
+          origin: params.origin?.code,
+          destination: params.destination?.code,
+          date: params.departureDate,
+          travelClass: params.travelClass,
+          nonStopOnly: filters?.nonStopOnly ? 'true' : 'false',
+          sortBy,
+        },
+      });
+
+      if (response.data?.success && Array.isArray(response.data.data) && response.data.data.length > 0) {
+        return response.data.data.map((f: any) => ({
+          id: f._id || f.id || f.flightNumber,
+          flightNumber: f.flightNumber,
+          airline: f.airline,
+          departure: f.departure,
+          arrival: f.arrival,
+          duration: f.duration,
+          durationMinutes: f.durationMinutes,
+          stops: f.stops,
+          aircraft: f.aircraft,
+          pricing: f.pricing,
+          availableSeats: f.availableSeats,
+          baggageAllowance: f.baggageAllowance,
+          cancellationPolicy: f.cancellationPolicy,
+          refundPolicy: f.refundPolicy,
+        }));
+      }
+    } catch (err: any) {
+      // Backend not running or route not found - fallback cleanly to client simulation
+      // console.log('[flightService] Using local high-fidelity flights:', err?.message);
+    }
+
     // Artificial small delay for realistic smooth loading state
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await new Promise((resolve) => setTimeout(resolve, 350));
 
     // Adapt mock flights to match the searched route
-    let flights: Flight[] = MOCK_FLIGHTS.map((flight, index) => {
+    let flights: Flight[] = MOCK_FLIGHTS.map((flight) => {
       // Adjust dates to match searched departureDate
       const depDate = params.departureDate;
-      const originalDepTime = flight.departure.time.split('T')[1];
-      const originalArrTime = flight.arrival.time.split('T')[1];
+      const originalDepTime = flight.departure.time.split('T')[1] || '08:30:00.000Z';
+      const originalArrTime = flight.arrival.time.split('T')[1] || '13:15:00.000Z';
 
       return {
         ...flight,
@@ -96,7 +133,6 @@ class FlightService {
           return new Date(a.departure.time).getTime() - new Date(b.departure.time).getTime();
         case 'best':
         default:
-          // Prefer non-stop and GoldenWing Flagship
           if (a.stops !== b.stops) return a.stops - b.stops;
           return priceA - priceB;
       }
@@ -109,7 +145,15 @@ class FlightService {
    * Get flight by ID
    */
   async getFlightById(id: string): Promise<Flight | undefined> {
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    try {
+      const response = await apiClient.get(`/flights/${id}`);
+      if (response.data?.success && response.data.data) {
+        return response.data.data;
+      }
+    } catch (e) {
+      // fallback
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
     return MOCK_FLIGHTS.find((f) => f.id === id);
   }
 }

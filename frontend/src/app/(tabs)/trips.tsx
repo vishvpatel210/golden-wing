@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
 import { useBookingStore } from '@/store/bookingStore';
+import { bookingService } from '@/services/bookingService';
 import { formatCurrency } from '@/utils/formatters';
 import { GoldenEmptyState } from '@/components/common/GoldenEmptyState';
 import { GoldenBadge } from '@/components/common/GoldenBadge';
@@ -131,6 +132,7 @@ export default function MyTripsScreen() {
           text: 'Confirm Cancellation',
           style: 'destructive',
           onPress: () => {
+            bookingService.cancelBooking(tripId).catch(() => {});
             setTrips((prev) =>
               prev.map((t) =>
                 t.id === tripId

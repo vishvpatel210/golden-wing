@@ -16,6 +16,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
 import { useAuthStore, MOCK_USER } from '@/store/authStore';
+import { authService } from '@/services/authService';
 import { loginSchema, LoginFormData } from '@/utils/validation';
 import { GoldenButton } from '@/components/common/GoldenButton';
 import { GoldenInput } from '@/components/common/GoldenInput';
@@ -44,12 +45,8 @@ export default function LoginScreen() {
     setIsSubmitting(true);
 
     try {
-      // In production Phase 9, this invokes apiClient.post('/auth/login')
-      // Simulate real authenticated session with JWT & User
-      await login('goldenwing_jwt_session_usr_8892', {
-        ...MOCK_USER,
-        email: data.email,
-      });
+      const { token, user } = await authService.login(data.email, data.password);
+      await login(token, user);
       router.replace('/(tabs)/index');
     } catch {
       setAuthError('Invalid credentials. Please verify your email and password.');
@@ -60,9 +57,13 @@ export default function LoginScreen() {
 
   const handleDemoLogin = async () => {
     setIsSubmitting(true);
-    await login('goldenwing_jwt_session_usr_8892', MOCK_USER);
-    setIsSubmitting(false);
-    router.replace('/(tabs)/index');
+    try {
+      const { token, user } = await authService.login('alexander.wright@goldenwing.luxury', 'Password123#');
+      await login(token, user);
+      router.replace('/(tabs)/index');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

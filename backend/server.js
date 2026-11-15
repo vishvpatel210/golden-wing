@@ -5,6 +5,17 @@ const dotenv = require('dotenv');
 const connectDB = require('./config/db');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
+// Route imports
+const authRoutes = require('./routes/authRoutes');
+const userRoutes = require('./routes/userRoutes');
+const flightRoutes = require('./routes/flightRoutes');
+const airportRoutes = require('./routes/airportRoutes');
+const passengerRoutes = require('./routes/passengerRoutes');
+const seatRoutes = require('./routes/seatRoutes');
+const bookingRoutes = require('./routes/bookingRoutes');
+const paymentRoutes = require('./routes/paymentRoutes');
+const couponRoutes = require('./routes/couponRoutes');
+
 dotenv.config();
 
 // Initialize DB connection
@@ -33,8 +44,34 @@ app.get('/health', (req, res) => {
 
 // Root API Greeting
 app.get('/', (req, res) => {
-  res.send('GoldenWing Luxury Airline Booking Backend API');
+  res.json({
+    project: 'GoldenWing Luxury Airline Booking Backend API',
+    version: '1.0.0',
+    status: 'online',
+    documentation: {
+      auth: '/api/auth',
+      users: '/api/users',
+      flights: '/api/flights',
+      airports: '/api/airports',
+      passengers: '/api/passengers',
+      seats: '/api/seats',
+      bookings: '/api/bookings',
+      payments: '/api/payments',
+      coupons: '/api/coupons',
+    },
+  });
 });
+
+// API Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/flights', flightRoutes);
+app.use('/api/airports', airportRoutes);
+app.use('/api/passengers', passengerRoutes);
+app.use('/api/seats', seatRoutes);
+app.use('/api/bookings', bookingRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/coupons', couponRoutes);
 
 // Error handling middleware
 app.use(notFound);
