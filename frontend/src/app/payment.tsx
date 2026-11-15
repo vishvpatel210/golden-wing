@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
 import { useBookingStore } from '@/store/bookingStore';
 import { bookingService } from '@/services/bookingService';
+import { notificationService } from '@/services/notificationService';
 import { useAuthStore } from '@/store/authStore';
 import { formatCurrency } from '@/utils/formatters';
 import { GoldenButton } from '@/components/common/GoldenButton';
@@ -155,6 +156,11 @@ export default function PaymentScreen() {
       };
 
       setCurrentBooking(confirmedBooking);
+      notificationService.notifyBookingConfirmed(
+        pnr,
+        flight.flightNumber,
+        `${flight.departure.airport.code} ➔ ${flight.arrival.airport.code}`
+      ).catch(() => {});
       router.replace('/booking-confirmation');
     }, 1800);
   };
