@@ -1,73 +1,87 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
 import { useBookingStore } from '@/store/bookingStore';
+import { flightService, FlightFilters, FlightSortOption } from '@/services/flightService';
+import { Flight } from '@/types/flight';
+import { formatCurrency, formatDuration, formatFlightTime } from '@/utils/formatters';
+import { FlightFilterModal } from '@/components/flight/FlightFilterModal';
+import { GoldenEmptyState } from '@/components/common/GoldenEmptyState';
+import { GoldenLoader } from '@/components/common/GoldenLoader';
 
 export default function FlightSearchScreen() {
   const router = useRouter();
   const { searchParams, setSelectedFlight } = useBookingStore();
 
-  const handleSelectFlight = () => {
-    // Provide active mock flight selection
-    setSelectedFlight({
-      id: 'fl_gw_104',
-      flightNumber: 'GW-104',
-      airline: {
-        name: 'GoldenWing Royal Flagship',
-        code: 'GW',
-        logo: '',
-      },
-      aircraft: {
-        model: 'Boeing 777-X Royal Suite',
-      },
-      departure: {
-        airport: searchParams.origin,
-        time: `${searchParams.departureDate}T08:30:00.000Z`,
-        terminal: '3',
-        gate: 'A12',
-      },
-      arrival: {
-        airport: searchParams.destination,
-        time: `${searchParams.departureDate}T13:45:00.000Z`,
-        terminal: '5',
-        gate: 'B04',
-      },
-      durationMinutes: 435,
-      stops: 0,
-      pricing: {
-        economy: 850,
-        premium_economy: 1350,
-        business: 2450,
-        first: 4200,
-      },
-      availableSeats: {
-        economy: 18,
-        premium_economy: 8,
-        business: 4,
-        first: 2,
-      },
-      baggage: {
-        cabinKg: 14,
-        checkInKg: 40,
-      },
-      policies: {
-        cancellation: 'Free cancellation up to 24 hours before departure.',
-        refund: '100% instant refund to original payment method.',
-        reschedule: 'Zero change fee for GoldenWing Club members.',
-      },
-    });
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showFilterModal, setShowFilterModal] = useState(false);
 
+  // Active filters and sort state
+  const [sort, setSort] = useState<FlightSortOption>('best');
+  const [filters, setFilters] = useState<FlightFilters>({
+    nonStopOnly: false,
+    selectedAirline: 'all',
+    departureWindow: 'all',
+  });
+
+  const travelClass = searchParams.travelClass;
+
+  const loadFlights = async (currentSort: FlightSortOption, currentFilters: FlightFilters) => {
+    setLoading(true);
+    try {
+      const results = await flightService.searchFlights(searchParams, currentFilters, currentSort);
+      setFlights(results);
+    } catch (error) {
+      console.error('Error searching flights:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadFlights(sort, filters);
+  }, [searchParams]);
+
+  const handleSelectFlight = (flight: Flight) => {
+    setSelectedFlight(flight);
     router.push('/flight-details');
+  };
+
+  const toggleQuickFilter = (type: 'nonStop' | 'cheapest' | 'fastest') => {
+    if (type === 'nonStop') {
+      const updatedFilters: FlightFilters = {
+        ...filters,
+        nonStopOnly: !filters.nonStopOnly,
+      };
+      setFilters(updatedFilters);
+      loadFlights(sort, updatedFilters);
+    } else if (type === 'cheapest') {
+      const newSort = sort === 'cheapest' ? 'best' : 'cheapest';
+      setSort(newSort);
+      loadFlights(newSort, filters);
+    } else if (type === 'fastest') {
+      const newSort = sort === 'fastest' ? 'best' : 'fastest';
+      setSort(newSort);
+      loadFlights(newSort, filters);
+    }
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <LinearGradient
-        colors={['#141108', '#080808']}
+        colors={['#161309', '#080808']}
         style={StyleSheet.absoluteFill}
       />
 
@@ -77,96 +91,256 @@ export default function FlightSearchScreen() {
           <TouchableOpacity
             onPress={() => router.back()}
             style={styles.backButton}
-            hitSlop={10}>
-            <Ionicons name="arrow-back" size={22} color={Colors.text} />
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+            <Ionicons name="arrow-back" size={20} color={Colors.text} />
           </TouchableOpacity>
 
           <View style={styles.headerTitleContainer}>
-            <Text style={styles.headerRoute}>
-              {searchParams.origin.code} → {searchParams.destination.code}
-            </Text>
+            <View style={styles.routeHeaderRow}>
+              <Text style={styles.headerRoute}>{searchParams.origin.code}</Text>
+              <Ionicons name="airplane" size={14} color={Colors.primary} />
+              <Text style={styles.headerRoute}>{searchParams.destination.code}</Text>
+            </View>
             <Text style={styles.headerSub}>
-              {searchParams.departureDate} • {searchParams.passengers.adults} Passenger • {searchParams.travelClass}
+              {searchParams.departureDate} • {searchParams.passengers.adults} Guest(s) •{' '}
+              {travelClass.replace('_', ' ').toUpperCase()}
             </Text>
           </View>
 
-          <TouchableOpacity style={styles.filterButton}>
+          <TouchableOpacity
+            onPress={() => setShowFilterModal(true)}
+            style={styles.filterButton}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
             <Ionicons name="options-outline" size={20} color={Colors.primary} />
           </TouchableOpacity>
         </View>
 
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}>
-          {/* Flight Card Sample */}
+        {/* Quick Filter Pills Row */}
+        <View style={styles.quickFiltersRow}>
           <TouchableOpacity
-            onPress={handleSelectFlight}
-            activeOpacity={0.88}
-            style={styles.flightCard}>
-            <LinearGradient
-              colors={['#1F1D17', '#141414']}
-              style={styles.cardGradient}>
-              {/* Airline & Aircraft Header */}
-              <View style={styles.cardTop}>
-                <View style={styles.airlineRow}>
-                  <View style={styles.airlineIconBadge}>
-                    <Ionicons name="airplane" size={16} color="#080808" />
-                  </View>
-                  <View>
-                    <Text style={styles.airlineName}>GoldenWing Royal Flagship</Text>
-                    <Text style={styles.flightCode}>GW-104 • Boeing 777-X</Text>
-                  </View>
-                </View>
-
-                <View style={styles.fastestBadge}>
-                  <Ionicons name="flash" size={12} color="#080808" />
-                  <Text style={styles.fastestText}>FASTEST</Text>
-                </View>
-              </View>
-
-              {/* Timing & Route */}
-              <View style={styles.routeRow}>
-                <View>
-                  <Text style={styles.timeText}>08:30</Text>
-                  <Text style={styles.codeText}>{searchParams.origin.code}</Text>
-                  <Text style={styles.cityText}>{searchParams.origin.city}</Text>
-                </View>
-
-                <View style={styles.flightDurationBlock}>
-                  <Text style={styles.durationText}>7h 15m</Text>
-                  <View style={styles.trackLine}>
-                    <View style={styles.trackDot} />
-                    <View style={styles.line} />
-                    <Ionicons name="airplane" size={14} color={Colors.primary} />
-                    <View style={styles.line} />
-                    <View style={styles.trackDot} />
-                  </View>
-                  <Text style={styles.directText}>Direct Non-stop</Text>
-                </View>
-
-                <View style={styles.alignRight}>
-                  <Text style={styles.timeText}>13:45</Text>
-                  <Text style={styles.codeText}>{searchParams.destination.code}</Text>
-                  <Text style={styles.cityText}>{searchParams.destination.city}</Text>
-                </View>
-              </View>
-
-              {/* Card Footer: Price & CTA */}
-              <View style={styles.cardBottom}>
-                <View>
-                  <Text style={styles.perPassengerLabel}>STARTING FROM</Text>
-                  <Text style={styles.priceText}>$2,450</Text>
-                </View>
-
-                <View style={styles.selectButton}>
-                  <Text style={styles.selectButtonText}>Select Flight</Text>
-                  <Ionicons name="arrow-forward" size={14} color="#080808" />
-                </View>
-              </View>
-            </LinearGradient>
+            onPress={() => toggleQuickFilter('nonStop')}
+            style={[
+              styles.quickPill,
+              filters.nonStopOnly && styles.quickPillActive,
+            ]}>
+            <Ionicons
+              name="flash"
+              size={12}
+              color={filters.nonStopOnly ? '#080808' : Colors.primary}
+            />
+            <Text
+              style={[
+                styles.quickPillText,
+                filters.nonStopOnly && styles.quickPillTextActive,
+              ]}>
+              Non-Stop
+            </Text>
           </TouchableOpacity>
-        </ScrollView>
+
+          <TouchableOpacity
+            onPress={() => toggleQuickFilter('cheapest')}
+            style={[
+              styles.quickPill,
+              sort === 'cheapest' && styles.quickPillActive,
+            ]}>
+            <Ionicons
+              name="pricetag-outline"
+              size={12}
+              color={sort === 'cheapest' ? '#080808' : Colors.primary}
+            />
+            <Text
+              style={[
+                styles.quickPillText,
+                sort === 'cheapest' && styles.quickPillTextActive,
+              ]}>
+              Cheapest
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => toggleQuickFilter('fastest')}
+            style={[
+              styles.quickPill,
+              sort === 'fastest' && styles.quickPillActive,
+            ]}>
+            <Ionicons
+              name="speedometer-outline"
+              size={12}
+              color={sort === 'fastest' ? '#080808' : Colors.primary}
+            />
+            <Text
+              style={[
+                styles.quickPillText,
+                sort === 'fastest' && styles.quickPillTextActive,
+              ]}>
+              Fastest
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setShowFilterModal(true)}
+            style={styles.quickPillMore}>
+            <Ionicons name="filter" size={12} color={Colors.textSecondary} />
+            <Text style={styles.quickPillMoreText}>All Filters</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Results Body */}
+        {loading ? (
+          <View style={styles.loaderContainer}>
+            <GoldenLoader message="Scanning Royal Flights & Live Availability..." />
+          </View>
+        ) : flights.length === 0 ? (
+          <GoldenEmptyState
+            icon="airplane-outline"
+            title="No Flights Found"
+            description="No scheduled royal flights match your exact filters. Try relaxing your airline or departure time preferences."
+            actionTitle="Reset Filters"
+            onAction={() => {
+              setFilters({ nonStopOnly: false, selectedAirline: 'all', departureWindow: 'all' });
+              setSort('best');
+              loadFlights('best', { nonStopOnly: false, selectedAirline: 'all', departureWindow: 'all' });
+            }}
+          />
+        ) : (
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}>
+            <Text style={styles.resultsCount}>
+              {flights.length} Royal Flight{flights.length > 1 ? 's' : ''} Available
+            </Text>
+
+            {flights.map((flight) => {
+              const price = flight.pricing[travelClass] || flight.pricing.economy;
+              const seatsLeft = flight.availableSeats[travelClass] || 4;
+              const isGoldenWing = flight.airline.code === 'GW';
+
+              return (
+                <TouchableOpacity
+                  key={flight.id}
+                  onPress={() => handleSelectFlight(flight)}
+                  activeOpacity={0.88}
+                  style={[
+                    styles.flightCard,
+                    isGoldenWing && styles.flightCardGoldenWing,
+                  ]}>
+                  <LinearGradient
+                    colors={
+                      isGoldenWing
+                        ? ['#201E17', '#151515', '#0E0E0A']
+                        : ['#181818', '#131313']
+                    }
+                    style={styles.cardGradient}>
+                    {/* Airline Header */}
+                    <View style={styles.cardTop}>
+                      <View style={styles.airlineRow}>
+                        <View
+                          style={[
+                            styles.airlineIconBadge,
+                            isGoldenWing && styles.airlineIconBadgeGold,
+                          ]}>
+                          <Ionicons
+                            name="airplane"
+                            size={16}
+                            color={isGoldenWing ? '#080808' : Colors.primary}
+                          />
+                        </View>
+                        <View>
+                          <Text style={styles.airlineName}>{flight.airline.name}</Text>
+                          <Text style={styles.flightCode}>
+                            {flight.flightNumber} • {flight.aircraft.model}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {isGoldenWing ? (
+                        <View style={styles.flagshipBadge}>
+                          <Ionicons name="diamond" size={10} color="#080808" />
+                          <Text style={styles.flagshipText}>FLAGSHIP</Text>
+                        </View>
+                      ) : (
+                        <View style={styles.seatsBadge}>
+                          <Text style={styles.seatsText}>{seatsLeft} seats left</Text>
+                        </View>
+                      )}
+                    </View>
+
+                    {/* Flight Times & Route */}
+                    <View style={styles.routeRow}>
+                      <View>
+                        <Text style={styles.timeText}>
+                          {formatFlightTime(flight.departure.time)}
+                        </Text>
+                        <Text style={styles.codeText}>{flight.departure.airport.code}</Text>
+                        <Text style={styles.cityText}>{flight.departure.airport.city}</Text>
+                      </View>
+
+                      <View style={styles.flightDurationBlock}>
+                        <Text style={styles.durationText}>
+                          {formatDuration(flight.durationMinutes)}
+                        </Text>
+                        <View style={styles.trackLine}>
+                          <View style={styles.trackDot} />
+                          <View style={styles.line} />
+                          <Ionicons name="airplane" size={14} color={Colors.primary} />
+                          <View style={styles.line} />
+                          <View style={styles.trackDot} />
+                        </View>
+                        <Text style={styles.stopText}>
+                          {flight.stops === 0
+                            ? 'Non-stop'
+                            : `${flight.stops} stop (${flight.layovers?.[0]?.airport.code || 'Layover'})`}
+                        </Text>
+                      </View>
+
+                      <View style={styles.alignRight}>
+                        <Text style={styles.timeText}>
+                          {formatFlightTime(flight.arrival.time)}
+                        </Text>
+                        <Text style={styles.codeText}>{flight.arrival.airport.code}</Text>
+                        <Text style={styles.cityText}>{flight.arrival.airport.city}</Text>
+                      </View>
+                    </View>
+
+                    {/* Card Footer: Price & CTA */}
+                    <View style={styles.cardBottom}>
+                      <View>
+                        <Text style={styles.perPassengerLabel}>
+                          {travelClass.replace('_', ' ').toUpperCase()} FARE
+                        </Text>
+                        <Text style={styles.priceText}>{formatCurrency(price)}</Text>
+                      </View>
+
+                      <View style={styles.selectButton}>
+                        <Text style={styles.selectButtonText}>View Details</Text>
+                        <Ionicons name="arrow-forward" size={14} color="#080808" />
+                      </View>
+                    </View>
+                  </LinearGradient>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
+
+      {/* Filter & Sort Modal */}
+      <FlightFilterModal
+        visible={showFilterModal}
+        onClose={() => setShowFilterModal(false)}
+        currentSort={sort}
+        currentFilters={filters}
+        onApply={(newSort, newFilters) => {
+          setSort(newSort);
+          setFilters(newFilters);
+          loadFlights(newSort, newFilters);
+        }}
+        onReset={() => {
+          setSort('best');
+          setFilters({ nonStopOnly: false, selectedAirline: 'all', departureWindow: 'all' });
+          loadFlights('best', { nonStopOnly: false, selectedAirline: 'all', departureWindow: 'all' });
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -186,6 +360,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.base,
     borderBottomWidth: 1,
     borderColor: Colors.border,
+    backgroundColor: '#0A0A0A',
   },
   backButton: {
     width: 40,
@@ -201,14 +376,21 @@ const styles = StyleSheet.create({
     flex: 1,
     marginHorizontal: Spacing.md,
   },
+  routeHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
   headerRoute: {
     ...Typography.title,
     color: Colors.text,
+    fontWeight: '800',
   },
   headerSub: {
     ...Typography.caption,
     color: Colors.textSecondary,
-    fontSize: 11,
+    fontSize: 10,
+    marginTop: 2,
   },
   filterButton: {
     width: 40,
@@ -220,17 +402,79 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  quickFiltersRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.sm,
+    gap: Spacing.xs,
+    borderBottomWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: '#0D0D0D',
+  },
+  quickPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.card,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.pill,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 4,
+  },
+  quickPillActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  quickPillText: {
+    ...Typography.caption,
+    color: Colors.textSecondary,
+    fontWeight: '700',
+    fontSize: 11,
+  },
+  quickPillTextActive: {
+    color: '#080808',
+  },
+  quickPillMore: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 6,
+    gap: 4,
+  },
+  quickPillMoreText: {
+    ...Typography.caption,
+    color: Colors.textSecondary,
+    fontSize: 11,
+  },
+  loaderContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   scrollContent: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.base,
     paddingBottom: Spacing.xxl,
+    gap: Spacing.md,
+  },
+  resultsCount: {
+    ...Typography.caption,
+    color: Colors.textMuted,
+    letterSpacing: 1,
+    fontSize: 11,
+    fontWeight: '700',
+    marginBottom: Spacing.xs,
   },
   flightCard: {
     borderRadius: BorderRadius.xl,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.3)',
-    marginBottom: Spacing.base,
+    borderColor: Colors.border,
+  },
+  flightCardGoldenWing: {
+    borderColor: 'rgba(212, 175, 55, 0.4)',
   },
   cardGradient: {
     padding: Spacing.base,
@@ -250,9 +494,15 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  airlineIconBadgeGold: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primaryLight,
   },
   airlineName: {
     ...Typography.bodySmall,
@@ -264,7 +514,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontSize: 10,
   },
-  fastestBadge: {
+  flagshipBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.primary,
@@ -273,11 +523,25 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.pill,
     gap: 3,
   },
-  fastestText: {
+  flagshipText: {
     ...Typography.caption,
     color: '#080808',
     fontSize: 9,
     fontWeight: '800',
+  },
+  seatsBadge: {
+    backgroundColor: 'rgba(255, 159, 10, 0.12)',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+    borderRadius: BorderRadius.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 159, 10, 0.3)',
+  },
+  seatsText: {
+    ...Typography.caption,
+    color: Colors.warning,
+    fontSize: 10,
+    fontWeight: '600',
   },
   routeRow: {
     flexDirection: 'row',
@@ -289,7 +553,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   timeText: {
-    ...Typography.h3,
+    ...Typography.h2,
     color: Colors.text,
   },
   codeText: {
@@ -329,7 +593,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(212, 175, 55, 0.4)',
     marginHorizontal: 4,
   },
-  directText: {
+  stopText: {
     ...Typography.caption,
     color: Colors.primary,
     marginTop: 4,
@@ -346,13 +610,13 @@ const styles = StyleSheet.create({
   perPassengerLabel: {
     ...Typography.caption,
     color: Colors.textMuted,
-    fontSize: 10,
+    fontSize: 9,
     letterSpacing: 1,
   },
   priceText: {
     ...Typography.title,
     color: Colors.primary,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   selectButton: {
     flexDirection: 'row',
