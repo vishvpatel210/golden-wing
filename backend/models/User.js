@@ -42,8 +42,12 @@ const userSchema = new mongoose.Schema(
     },
     membershipTier: {
       type: String,
-      enum: ['standard', 'royal_silver', 'royal_gold', 'private_black'],
-      default: 'royal_gold',
+      enum: ['standard', 'royal_silver', 'royal_gold', 'private_black', 'ROYAL_FIRST', 'royal_first', 'VIP'],
+      default: 'ROYAL_FIRST',
+    },
+    points: {
+      type: Number,
+      default: 125400,
     },
     tierMiles: {
       type: Number,

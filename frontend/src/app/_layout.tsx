@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { Colors } from '@/constants/theme';
 import { useAuthStore } from '@/store/authStore';
 
-SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.preventAutoHideAsync().catch(() => { });
 
 const GoldenWingTheme = {
   ...DarkTheme,
@@ -25,7 +25,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     checkAuth().finally(() => {
-      SplashScreen.hideAsync().catch(() => {});
+      SplashScreen.hideAsync().catch(() => { });
     });
   }, []);
 

@@ -83,10 +83,8 @@ const flights = [
         name: 'Dubai International Airport',
         city: 'Dubai',
         country: 'United Arab Emirates',
-        terminal: '3 (Emirates & Royal Wings)',
       },
-      time: '08:30',
-      date: '2026-11-20',
+      time: new Date('2026-11-20T08:30:00Z'),
       terminal: '3',
       gate: 'A12',
     },
@@ -96,34 +94,38 @@ const flights = [
         name: 'Heathrow Airport',
         city: 'London',
         country: 'United Kingdom',
-        terminal: '5 (First Class Wing)',
       },
-      time: '13:15',
-      date: '2026-11-20',
+      time: new Date('2026-11-20T13:15:00Z'),
       terminal: '5',
       gate: 'B4',
     },
-    duration: '7h 45m',
     durationMinutes: 465,
     stops: 0,
     aircraft: {
       model: 'Airbus A380-800 Royal Suite Edition',
       registration: 'A6-GWR',
-      totalSeats: 320,
     },
     pricing: {
       economy: 950,
-      premiumEconomy: 1480,
+      premium_economy: 1480,
       business: 2850,
       first: 5400,
     },
-    availableSeats: 18,
-    baggageAllowance: {
-      cabin: '2 bags up to 14kg total',
-      checkIn: '3 bags up to 40kg total included',
+    availableSeats: {
+      economy: 20,
+      premium_economy: 12,
+      business: 8,
+      first: 4,
     },
-    cancellationPolicy: 'Complimentary cancellation up to 24 hours prior to departure. 100% full refund.',
-    refundPolicy: 'Full refund to original payment source within 3 business days.',
+    baggage: {
+      cabinKg: 14,
+      checkInKg: 40,
+    },
+    policies: {
+      cancellation: 'Complimentary cancellation up to 24 hours prior to departure. 100% full refund.',
+      refund: 'Full refund to original payment source within 3 business days.',
+      reschedule: 'Unlimited free rescheduling.',
+    },
   },
   {
     flightNumber: 'GW-204',
@@ -138,10 +140,8 @@ const flights = [
         name: 'Dubai International Airport',
         city: 'Dubai',
         country: 'United Arab Emirates',
-        terminal: '3 (Emirates & Royal Wings)',
       },
-      time: '14:00',
-      date: '2026-11-20',
+      time: new Date('2026-11-20T14:00:00Z'),
       terminal: '3',
       gate: 'A08',
     },
@@ -151,34 +151,38 @@ const flights = [
         name: 'Heathrow Airport',
         city: 'London',
         country: 'United Kingdom',
-        terminal: '5 (First Class Wing)',
       },
-      time: '18:50',
-      date: '2026-11-20',
+      time: new Date('2026-11-20T18:50:00Z'),
       terminal: '5',
       gate: 'B18',
     },
-    duration: '7h 50m',
     durationMinutes: 470,
     stops: 0,
     aircraft: {
       model: 'Boeing 777-9X Prestige',
       registration: 'A6-GWP',
-      totalSeats: 260,
     },
     pricing: {
       economy: 880,
-      premiumEconomy: 1390,
+      premium_economy: 1390,
       business: 2650,
       first: 4950,
     },
-    availableSeats: 24,
-    baggageAllowance: {
-      cabin: '2 bags up to 14kg',
-      checkIn: '3 bags up to 35kg included',
+    availableSeats: {
+      economy: 24,
+      premium_economy: 14,
+      business: 10,
+      first: 4,
     },
-    cancellationPolicy: 'Flexible rebooking and full refund option.',
-    refundPolicy: 'Refund credited back within 48 hours.',
+    baggage: {
+      cabinKg: 14,
+      checkInKg: 35,
+    },
+    policies: {
+      cancellation: 'Flexible rebooking and full refund option.',
+      refund: 'Refund credited back within 48 hours.',
+      reschedule: 'Unlimited free rescheduling.',
+    },
   },
   {
     flightNumber: 'GW-888',
@@ -193,10 +197,8 @@ const flights = [
         name: 'Dubai International Airport',
         city: 'Dubai',
         country: 'United Arab Emirates',
-        terminal: '3 (Emirates & Royal Wings)',
       },
-      time: '02:45',
-      date: '2026-11-21',
+      time: new Date('2026-11-21T02:45:00Z'),
       terminal: '3',
       gate: 'B22',
     },
@@ -206,34 +208,38 @@ const flights = [
         name: 'Tokyo Haneda International Airport',
         city: 'Tokyo',
         country: 'Japan',
-        terminal: '3',
       },
-      time: '17:25',
-      date: '2026-11-21',
+      time: new Date('2026-11-21T17:25:00Z'),
       terminal: '3',
       gate: '112',
     },
-    duration: '9h 40m',
     durationMinutes: 580,
     stops: 0,
     aircraft: {
       model: 'Airbus A350-1000 Ultra Long Range',
       registration: 'A6-GWX',
-      totalSeats: 280,
     },
     pricing: {
       economy: 1100,
-      premiumEconomy: 1750,
+      premium_economy: 1750,
       business: 3200,
       first: 6200,
     },
-    availableSeats: 12,
-    baggageAllowance: {
-      cabin: '2 bags up to 14kg',
-      checkIn: '3 bags up to 45kg included',
+    availableSeats: {
+      economy: 16,
+      premium_economy: 10,
+      business: 6,
+      first: 2,
     },
-    cancellationPolicy: 'Full refund anytime up to 12 hours before takeoff.',
-    refundPolicy: 'Instant credit or bank transfer.',
+    baggage: {
+      cabinKg: 14,
+      checkInKg: 45,
+    },
+    policies: {
+      cancellation: 'Full refund anytime up to 12 hours before takeoff.',
+      refund: 'Instant credit or bank transfer.',
+      reschedule: 'Unlimited free rescheduling.',
+    },
   },
   {
     flightNumber: 'GW-412',
@@ -248,10 +254,8 @@ const flights = [
         name: 'Heathrow Airport',
         city: 'London',
         country: 'United Kingdom',
-        terminal: '5 (First Class Wing)',
       },
-      time: '11:15',
-      date: '2026-11-22',
+      time: new Date('2026-11-22T11:15:00Z'),
       terminal: '5',
       gate: 'A10',
     },
@@ -261,34 +265,38 @@ const flights = [
         name: 'John F. Kennedy International Airport',
         city: 'New York',
         country: 'United States',
-        terminal: '4',
       },
-      time: '14:35',
-      date: '2026-11-22',
+      time: new Date('2026-11-22T14:35:00Z'),
       terminal: '4',
       gate: 'B28',
     },
-    duration: '8h 20m',
     durationMinutes: 500,
     stops: 0,
     aircraft: {
       model: 'Boeing 787-10 Dreamliner Royal',
       registration: 'G-GWDL',
-      totalSeats: 240,
     },
     pricing: {
       economy: 1050,
-      premiumEconomy: 1620,
+      premium_economy: 1620,
       business: 3100,
       first: 5800,
     },
-    availableSeats: 15,
-    baggageAllowance: {
-      cabin: '2 bags up to 14kg',
-      checkIn: '3 bags up to 40kg included',
+    availableSeats: {
+      economy: 22,
+      premium_economy: 12,
+      business: 8,
+      first: 3,
     },
-    cancellationPolicy: 'Free cancellation with 100% refund.',
-    refundPolicy: 'Processed within 24 hours.',
+    baggage: {
+      cabinKg: 14,
+      checkInKg: 40,
+    },
+    policies: {
+      cancellation: 'Free cancellation with 100% refund.',
+      refund: 'Processed within 24 hours.',
+      reschedule: 'Unlimited free rescheduling.',
+    },
   },
 ];
 
@@ -322,31 +330,31 @@ const coupons = [
 const generateSeatsForFlight = (flightId) => {
   const seats = [];
   const rows = [
-    { row: 1, type: 'first', price: 450, letters: ['A', 'K'] },
-    { row: 2, type: 'first', price: 450, letters: ['A', 'K'] },
-    { row: 3, type: 'business', price: 250, letters: ['A', 'B', 'E', 'F'] },
-    { row: 4, type: 'business', price: 250, letters: ['A', 'B', 'E', 'F'] },
-    { row: 5, type: 'business', price: 250, letters: ['A', 'B', 'E', 'F'] },
-    { row: 6, type: 'premium', price: 120, letters: ['A', 'B', 'C', 'D', 'E', 'F'] },
-    { row: 7, type: 'premium', price: 120, letters: ['A', 'B', 'C', 'D', 'E', 'F'] },
-    { row: 8, type: 'economy', price: 0, letters: ['A', 'B', 'C', 'D', 'E', 'F'] },
-    { row: 9, type: 'economy', price: 0, letters: ['A', 'B', 'C', 'D', 'E', 'F'] },
-    { row: 10, type: 'economy', price: 0, letters: ['A', 'B', 'C', 'D', 'E', 'F'] },
+    { row: 1, class: 'first', type: 'first_suite', price: 450, letters: ['A', 'K'] },
+    { row: 2, class: 'first', type: 'first_suite', price: 450, letters: ['A', 'K'] },
+    { row: 3, class: 'business', type: 'premium', price: 250, letters: ['A', 'B', 'E', 'F'] },
+    { row: 4, class: 'business', type: 'premium', price: 250, letters: ['A', 'B', 'E', 'F'] },
+    { row: 5, class: 'business', type: 'premium', price: 250, letters: ['A', 'B', 'E', 'F'] },
+    { row: 6, class: 'premium_economy', type: 'exit_row', price: 120, letters: ['A', 'B', 'C', 'D', 'E', 'F'] },
+    { row: 7, class: 'premium_economy', type: 'premium', price: 120, letters: ['A', 'B', 'C', 'D', 'E', 'F'] },
+    { row: 8, class: 'economy', type: 'standard', price: 0, letters: ['A', 'B', 'C', 'D', 'E', 'F'] },
+    { row: 9, class: 'economy', type: 'standard', price: 0, letters: ['A', 'B', 'C', 'D', 'E', 'F'] },
+    { row: 10, class: 'economy', type: 'standard', price: 0, letters: ['A', 'B', 'C', 'D', 'E', 'F'] },
   ];
 
   rows.forEach((r) => {
     r.letters.forEach((letter) => {
       const number = `${r.row}${letter}`;
-      // Pre-occupy a few seats (e.g. 1A, 3B, 8C)
+      // Pre-occupy a few seats (e.g. 1A, 3B, 8C, 4A)
       const isOccupied = ['1A', '3B', '8C', '4A'].includes(number);
       seats.push({
         flightId,
         number,
         row: r.row,
         column: letter,
-        cabinClass: r.type,
-        type: r.type === 'first' ? 'suite' : r.row === 6 ? 'exit' : 'window',
-        extraPrice: r.price,
+        class: r.class,
+        type: r.type,
+        price: r.price,
         status: isOccupied ? 'occupied' : 'available',
       });
     });
@@ -357,7 +365,10 @@ const generateSeatsForFlight = (flightId) => {
 
 const seedDB = async () => {
   try {
-    const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/goldenwing';
+    const mongoUri =
+      process.env.MONGODB_URI ||
+      process.env.MONGO_URI ||
+      'mongodb://127.0.0.1:27017/goldenwing';
     await mongoose.connect(mongoUri);
     console.log('[Seed] Connected to MongoDB at', mongoUri);
 
@@ -371,15 +382,11 @@ const seedDB = async () => {
     console.log('[Seed] Cleared collections');
 
     // Create Demo VIP Member
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash('Golden@123', salt);
-
     const demoUser = await User.create({
-      firstName: 'Alexander',
-      lastName: 'Wright',
+      name: 'Alexander Wright',
       email: 'alexander@goldenwing.com',
       phone: '+971 50 123 4567',
-      password: hashedPassword,
+      password: 'Golden@123',
       membershipTier: 'ROYAL_FIRST',
       points: 125400,
       avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',

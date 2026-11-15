@@ -6,7 +6,11 @@ const generateToken = require('../utils/generateToken');
 // @access  Public
 const registerUser = async (req, res, next) => {
   try {
-    const { name, email, password, phone } = req.body;
+    let { name, firstName, lastName, email, password, phone } = req.body;
+
+    if (!name && firstName) {
+      name = `${firstName} ${lastName || ''}`.trim();
+    }
 
     if (!name || !email || !password) {
       return res.status(400).json({
