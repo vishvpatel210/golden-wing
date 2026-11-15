@@ -6,7 +6,8 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
+  Modal,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,42 +15,122 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
 import { useBookingStore } from '@/store/bookingStore';
+import { useAuthStore } from '@/store/authStore';
+import { formatCurrency } from '@/utils/formatters';
+import { GoldenButton } from '@/components/common/GoldenButton';
+import { GoldenLoader } from '@/components/common/GoldenLoader';
+
+type PaymentTab = 'upi' | 'card' | 'netbanking';
 
 export default function PaymentScreen() {
   const router = useRouter();
-  const { couponCode, discountPercentage, applyCoupon, removeCoupon } = useBookingStore();
+  const { user } = useAuthStore();
+  const {
+    selectedFlight,
+    searchParams,
+    passengers,
+    selectedSeats,
+    selectedAddOns,
+    couponCode,
+    discountPercentage,
+    applyCoupon,
+    removeCoupon,
+    setCurrentBooking,
+  } = useBookingStore();
 
-  const [inputCoupon, setInputCoupon] = useState('');
-  const [couponFeedback, setCouponFeedback] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card'>('upi');
+  const [activePaymentTab, setActivePaymentTab] = useState<PaymentTab>('upi');
+  const [promoInput, setPromoInput] = useState('');
+  const [promoStatus, setPromoStatus] = useState<{ message: string; success: boolean } | null>(null);
+
+  // Form states (Sandbox)
+  const [upiId, setUpiId] = useState('alexander.wright@okaxis');
+  const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
+  const [cardExpiry, setCardExpiry] = useState('12/28');
+  const [cardCvv, setCardCvv] = useState('888');
+  const [cardName, setCardName] = useState('Alexander Wright');
+
+  // Simulation states
   const [isProcessing, setIsProcessing] = useState(false);
+  const [showFailureModal, setShowFailureModal] = useState(false);
 
-  const baseFare = 2450;
-  const taxes = 180;
-  const seatFare = 150;
-  const addOnsFare = 45;
-  const subtotal = baseFare + taxes + seatFare + addOnsFare;
-  const discount = discountPercentage > 0 ? (subtotal * discountPercentage) / 100 : 0;
-  const totalAmount = subtotal - discount;
-
-  const handleApplyCoupon = () => {
-    if (!inputCoupon) return;
-    const res = applyCoupon(inputCoupon);
-    setCouponFeedback(res.message);
+  // Pricing calculations
+  const flight = selectedFlight || {
+    id: 'fl_gw_101',
+    flightNumber: 'GW-101',
+    airline: { name: 'GoldenWing Royal Flagship', code: 'GW', logo: '' },
+    departure: { airport: searchParams.origin, time: `${searchParams.departureDate}T07:30:00Z` },
+    arrival: { airport: searchParams.destination, time: `${searchParams.departureDate}T12:45:00Z` },
+    pricing: { economy: 790, premium_economy: 1250, business: 2380, first: 3950 },
+    durationMinutes: 435,
+    stops: 0,
+    aircraft: { model: 'Boeing 777-9X' },
+    availableSeats: { economy: 10, premium_economy: 6, business: 4, first: 2 },
+    baggage: { cabinKg: 14, checkInKg: 40 },
+    policies: { cancellation: '', refund: '', reschedule: '' },
   };
 
-  const handlePay = () => {
+  const guestCount = passengers.length > 0 ? passengers.length : 1;
+  const travelClass = searchParams.travelClass;
+  const baseRate = flight.pricing[travelClass] || 2380;
+  const flightFare = baseRate * guestCount;
+  const taxes = Math.round(flightFare * 0.08);
+  const seatsFee = selectedSeats.reduce((acc, s) => acc + s.price, 0);
+  const addOnsFee = selectedAddOns.reduce((acc, a) => acc + a.price, 0);
+
+  const subtotal = flightFare + taxes + seatsFee + addOnsFee;
+  const discountAmount = discountPercentage > 0 ? Math.round((subtotal * discountPercentage) / 100) : 0;
+  const totalAmount = subtotal - discountAmount;
+
+  const handleApplyCoupon = () => {
+    if (!promoInput.trim()) return;
+    const res = applyCoupon(promoInput.trim());
+    setPromoStatus({ message: res.message, success: res.success });
+  };
+
+  const handleAuthorizePayment = () => {
     setIsProcessing(true);
+
     setTimeout(() => {
       setIsProcessing(false);
+
+      // Create official confirmed booking record in store
+      const confirmedBooking = {
+        id: `bk_${Date.now()}`,
+        bookingReference: `GW-ROYAL-${Math.floor(1000 + Math.random() * 9000)}`,
+        pnr: `GW${Math.floor(100000 + Math.random() * 900000)}X`,
+        flight,
+        passengers,
+        selectedSeats,
+        addOns: selectedAddOns,
+        travelClass,
+        status: 'confirmed' as const,
+        fare: {
+          baseFare: flightFare,
+          taxes,
+          seatsFare: seatsFee,
+          addOnsFare: addOnsFee,
+          discount: discountAmount,
+          couponCode: discountPercentage > 0 ? couponCode : undefined,
+          totalAmount,
+        },
+        payment: {
+          method: activePaymentTab,
+          transactionId: `TXN_${Date.now()}`,
+          status: 'paid' as const,
+          paidAt: new Date().toISOString(),
+        },
+        createdAt: new Date().toISOString(),
+      };
+
+      setCurrentBooking(confirmedBooking);
       router.replace('/booking-confirmation');
-    }, 1500);
+    }, 1800);
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <LinearGradient
-        colors={['#141108', '#080808']}
+        colors={['#161309', '#080808']}
         style={StyleSheet.absoluteFill}
       />
 
@@ -59,162 +140,305 @@ export default function PaymentScreen() {
           <TouchableOpacity
             onPress={() => router.back()}
             style={styles.backButton}
-            hitSlop={10}>
-            <Ionicons name="arrow-back" size={22} color={Colors.text} />
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+            <Ionicons name="arrow-back" size={20} color={Colors.text} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Fare & Secure Payment</Text>
-          <View style={{ width: 40 }} />
+
+          <View style={styles.headerTitleContainer}>
+            <Text style={styles.headerTitle}>Fare & Authorization</Text>
+            <Text style={styles.headerSub}>256-Bit Encrypted Gateway</Text>
+          </View>
+
+          <View style={styles.securityBadge}>
+            <Ionicons name="shield-checkmark" size={16} color={Colors.success} />
+          </View>
         </View>
 
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}>
-          {/* Fare Summary Breakdown */}
+          {/* Fare Summary Breakdown Card */}
           <View style={styles.card}>
-            <Text style={styles.cardHeading}>FARE BREAKDOWN</Text>
+            <Text style={styles.cardHeading}>ROYAL FARE SUMMARY</Text>
 
             <View style={styles.fareRow}>
-              <Text style={styles.fareLabel}>Flight Base Fare (1 Adult)</Text>
-              <Text style={styles.fareValue}>${baseFare}</Text>
+              <Text style={styles.fareLabel}>
+                Flight Base Fare ({guestCount} Guest{guestCount > 1 ? 's' : ''})
+              </Text>
+              <Text style={styles.fareValue}>{formatCurrency(flightFare)}</Text>
             </View>
 
             <View style={styles.fareRow}>
-              <Text style={styles.fareLabel}>Aviation Taxes & Port Charges</Text>
-              <Text style={styles.fareValue}>${taxes}</Text>
+              <Text style={styles.fareLabel}>Aviation & Terminal Taxes</Text>
+              <Text style={styles.fareValue}>{formatCurrency(taxes)}</Text>
             </View>
 
-            <View style={styles.fareRow}>
-              <Text style={styles.fareLabel}>Selected First Suite (2A)</Text>
-              <Text style={styles.fareValue}>${seatFare}</Text>
-            </View>
-
-            <View style={styles.fareRow}>
-              <Text style={styles.fareLabel}>Royal Travel Guard Add-on</Text>
-              <Text style={styles.fareValue}>${addOnsFare}</Text>
-            </View>
-
-            {discount > 0 && (
+            {seatsFee > 0 && (
               <View style={styles.fareRow}>
-                <Text style={styles.discountLabel}>Privilege Voucher ({couponCode})</Text>
-                <Text style={styles.discountValue}>-${discount.toFixed(0)}</Text>
+                <Text style={styles.fareLabel}>Selected Suites & Cabin Seats</Text>
+                <Text style={styles.fareValue}>{formatCurrency(seatsFee)}</Text>
+              </View>
+            )}
+
+            {addOnsFee > 0 && (
+              <View style={styles.fareRow}>
+                <Text style={styles.fareLabel}>Selected Luxury Add-ons</Text>
+                <Text style={styles.fareValue}>{formatCurrency(addOnsFee)}</Text>
+              </View>
+            )}
+
+            {discountAmount > 0 && (
+              <View style={styles.fareRow}>
+                <Text style={styles.discountLabel}>
+                  Privilege Voucher ({couponCode})
+                </Text>
+                <Text style={styles.discountValue}>-{formatCurrency(discountAmount)}</Text>
               </View>
             )}
 
             <View style={styles.divider} />
 
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Total Payable</Text>
-              <Text style={styles.totalValue}>${totalAmount.toFixed(0)}</Text>
+              <View>
+                <Text style={styles.totalLabel}>Total Payable</Text>
+                <Text style={styles.inclusiveText}>Includes all taxes & airport fees</Text>
+              </View>
+              <Text style={styles.totalValue}>{formatCurrency(totalAmount)}</Text>
             </View>
           </View>
 
-          {/* Coupon Code Section */}
+          {/* Promotional Privilege Code Card */}
           <View style={styles.card}>
             <Text style={styles.cardHeading}>PROMOTIONAL PRIVILEGE CODE</Text>
+
             <View style={styles.couponInputRow}>
               <TextInput
                 style={styles.couponInput}
                 placeholder="Try GOLDEN15 or ROYAL20"
                 placeholderTextColor={Colors.textMuted}
-                value={inputCoupon}
-                onChangeText={setInputCoupon}
+                value={promoInput}
+                onChangeText={setPromoInput}
                 autoCapitalize="characters"
               />
               <TouchableOpacity
                 onPress={handleApplyCoupon}
-                style={styles.applyButton}>
-                <Text style={styles.applyButtonText}>Apply</Text>
+                activeOpacity={0.8}
+                style={styles.applyBtn}>
+                <Text style={styles.applyBtnText}>Apply</Text>
               </TouchableOpacity>
             </View>
 
-            {couponFeedback ? (
+            {promoStatus && (
               <Text
                 style={[
-                  styles.couponMessage,
-                  { color: discountPercentage > 0 ? Colors.success : Colors.danger },
+                  styles.promoFeedback,
+                  { color: promoStatus.success ? Colors.success : Colors.danger },
                 ]}>
-                {couponFeedback}
+                {promoStatus.message}
               </Text>
-            ) : null}
+            )}
           </View>
 
-          {/* Payment Method Selector */}
+          {/* Payment Method Selector Tabs */}
           <View style={styles.card}>
             <Text style={styles.cardHeading}>SELECT PAYMENT PROVIDER</Text>
 
-            {/* UPI Option */}
-            <TouchableOpacity
-              onPress={() => setPaymentMethod('upi')}
-              style={[
-                styles.methodItem,
-                paymentMethod === 'upi' && styles.methodItemActive,
-              ]}>
-              <Ionicons name="phone-portrait-outline" size={22} color={Colors.primary} />
-              <View style={styles.methodInfo}>
-                <Text style={styles.methodTitle}>Instant UPI / QR</Text>
-                <Text style={styles.methodSubtitle}>Google Pay, PhonePe, Paytm, BHIM</Text>
-              </View>
-              <View
+            {/* Provider Tabs */}
+            <View style={styles.paymentTabs}>
+              <TouchableOpacity
+                onPress={() => setActivePaymentTab('upi')}
                 style={[
-                  styles.radio,
-                  paymentMethod === 'upi' && styles.radioActive,
+                  styles.paymentTabBtn,
+                  activePaymentTab === 'upi' && styles.paymentTabBtnActive,
                 ]}>
-                {paymentMethod === 'upi' && <View style={styles.radioDot} />}
-              </View>
-            </TouchableOpacity>
+                <Ionicons
+                  name="phone-portrait-outline"
+                  size={16}
+                  color={activePaymentTab === 'upi' ? '#080808' : Colors.primary}
+                />
+                <Text
+                  style={[
+                    styles.paymentTabText,
+                    activePaymentTab === 'upi' && styles.paymentTabTextActive,
+                  ]}>
+                  Instant UPI
+                </Text>
+              </TouchableOpacity>
 
-            {/* Credit / Debit Card Option */}
-            <TouchableOpacity
-              onPress={() => setPaymentMethod('card')}
-              style={[
-                styles.methodItem,
-                paymentMethod === 'card' && styles.methodItemActive,
-              ]}>
-              <Ionicons name="card-outline" size={22} color={Colors.primary} />
-              <View style={styles.methodInfo}>
-                <Text style={styles.methodTitle}>Credit or Debit Card</Text>
-                <Text style={styles.methodSubtitle}>Visa, Mastercard, Amex, Diners Club</Text>
-              </View>
-              <View
+              <TouchableOpacity
+                onPress={() => setActivePaymentTab('card')}
                 style={[
-                  styles.radio,
-                  paymentMethod === 'card' && styles.radioActive,
+                  styles.paymentTabBtn,
+                  activePaymentTab === 'card' && styles.paymentTabBtnActive,
                 ]}>
-                {paymentMethod === 'card' && <View style={styles.radioDot} />}
+                <Ionicons
+                  name="card-outline"
+                  size={16}
+                  color={activePaymentTab === 'card' ? '#080808' : Colors.primary}
+                />
+                <Text
+                  style={[
+                    styles.paymentTabText,
+                    activePaymentTab === 'card' && styles.paymentTabTextActive,
+                  ]}>
+                  Card
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setActivePaymentTab('netbanking')}
+                style={[
+                  styles.paymentTabBtn,
+                  activePaymentTab === 'netbanking' && styles.paymentTabBtnActive,
+                ]}>
+                <Ionicons
+                  name="business-outline"
+                  size={16}
+                  color={activePaymentTab === 'netbanking' ? '#080808' : Colors.primary}
+                />
+                <Text
+                  style={[
+                    styles.paymentTabText,
+                    activePaymentTab === 'netbanking' && styles.paymentTabTextActive,
+                  ]}>
+                  Netbanking
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* UPI Form */}
+            {activePaymentTab === 'upi' && (
+              <View style={styles.methodForm}>
+                <Text style={styles.formInputLabel}>ENTER VIRTUAL PAYMENT ADDRESS (VPA / UPI ID)</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="at-outline" size={20} color={Colors.primary} />
+                  <TextInput
+                    style={styles.textInput}
+                    value={upiId}
+                    onChangeText={setUpiId}
+                    placeholder="username@okhdfcbank"
+                    placeholderTextColor={Colors.textMuted}
+                    autoCapitalize="none"
+                  />
+                </View>
+
+                {/* Popular UPI Apps Quick Select */}
+                <View style={styles.upiBadgesRow}>
+                  {['Google Pay', 'PhonePe', 'Paytm', 'BHIM UPI'].map((app) => (
+                    <View key={app} style={styles.upiAppBadge}>
+                      <Text style={styles.upiAppText}>{app}</Text>
+                    </View>
+                  ))}
+                </View>
               </View>
-            </TouchableOpacity>
+            )}
+
+            {/* Credit / Debit Card Form (Sandbox) */}
+            {activePaymentTab === 'card' && (
+              <View style={styles.methodForm}>
+                <Text style={styles.formInputLabel}>CARD NUMBER (TEST MODE)</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="card-outline" size={20} color={Colors.primary} />
+                  <TextInput
+                    style={styles.textInput}
+                    value={cardNumber}
+                    onChangeText={setCardNumber}
+                    placeholder="4242 4242 4242 4242"
+                    placeholderTextColor={Colors.textMuted}
+                    keyboardType="number-pad"
+                  />
+                </View>
+
+                <View style={styles.cardHalfRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.formInputLabel}>EXPIRY DATE</Text>
+                    <View style={styles.inputWrapper}>
+                      <TextInput
+                        style={styles.textInput}
+                        value={cardExpiry}
+                        onChangeText={setCardExpiry}
+                        placeholder="MM/YY"
+                        placeholderTextColor={Colors.textMuted}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.formInputLabel}>CVV / CVC</Text>
+                    <View style={styles.inputWrapper}>
+                      <TextInput
+                        style={styles.textInput}
+                        value={cardCvv}
+                        onChangeText={setCardCvv}
+                        placeholder="•••"
+                        placeholderTextColor={Colors.textMuted}
+                        secureTextEntry
+                        keyboardType="number-pad"
+                      />
+                    </View>
+                  </View>
+                </View>
+
+                <Text style={styles.formInputLabel}>CARDHOLDER NAME</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="person-outline" size={20} color={Colors.textSecondary} />
+                  <TextInput
+                    style={styles.textInput}
+                    value={cardName}
+                    onChangeText={setCardName}
+                    placeholder="Name as on card"
+                    placeholderTextColor={Colors.textMuted}
+                    autoCapitalize="characters"
+                  />
+                </View>
+              </View>
+            )}
+
+            {/* Netbanking Form */}
+            {activePaymentTab === 'netbanking' && (
+              <View style={styles.methodForm}>
+                <Text style={styles.formInputLabel}>SELECT FINANCIAL INSTITUTION</Text>
+                <View style={styles.bankGrid}>
+                  {['HSBC Premier', 'Barclays Private', 'Emirates NBD', 'JPMorgan Chase'].map(
+                    (bank, i) => (
+                      <View key={i} style={styles.bankItem}>
+                        <Ionicons name="business-outline" size={16} color={Colors.primary} />
+                        <Text style={styles.bankText}>{bank}</Text>
+                      </View>
+                    )
+                  )}
+                </View>
+              </View>
+            )}
           </View>
         </ScrollView>
 
         {/* Bottom CTA Bar */}
         <View style={styles.bottomBar}>
           <View>
-            <Text style={styles.bottomTotalLabel}>AUTHORIZED TOTAL</Text>
-            <Text style={styles.bottomTotalValue}>${totalAmount.toFixed(0)}</Text>
+            <Text style={styles.bottomTotalLabel}>TOTAL PAYABLE</Text>
+            <Text style={styles.bottomTotalValue}>{formatCurrency(totalAmount)}</Text>
           </View>
 
-          <TouchableOpacity
-            onPress={handlePay}
-            disabled={isProcessing}
-            activeOpacity={0.85}
-            style={styles.payButton}>
-            <LinearGradient
-              colors={['#F5D76E', '#D4AF37', '#B38F1F']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.payGradient}>
-              {isProcessing ? (
-                <ActivityIndicator color="#080808" />
-              ) : (
-                <>
-                  <Ionicons name="lock-closed" size={16} color="#080808" />
-                  <Text style={styles.payText}>Authorize & Pay</Text>
-                </>
-              )}
-            </LinearGradient>
-          </TouchableOpacity>
+          <GoldenButton
+            title={`Authorize ${formatCurrency(totalAmount)}`}
+            onPress={handleAuthorizePayment}
+            leftIcon="lock-closed"
+            size="md"
+            style={{ width: 'auto', minWidth: 210 }}
+            fullWidth={false}
+          />
         </View>
       </View>
+
+      {/* Processing Loader Modal */}
+      <Modal visible={isProcessing} transparent animationType="fade">
+        <View style={styles.processingBackdrop}>
+          <View style={styles.processingCard}>
+            <GoldenLoader message="Authorizing transaction with secure banking gateway..." />
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -229,12 +453,13 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.base,
     borderBottomWidth: 1,
     borderColor: Colors.border,
+    backgroundColor: '#0A0A0A',
   },
   backButton: {
     width: 40,
@@ -246,9 +471,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  headerTitleContainer: {
+    alignItems: 'center',
+  },
   headerTitle: {
     ...Typography.title,
     color: Colors.text,
+    fontWeight: '700',
+  },
+  headerSub: {
+    ...Typography.caption,
+    color: Colors.primary,
+    fontSize: 10,
+    marginTop: 2,
+  },
+  securityBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(52, 199, 89, 0.12)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(52, 199, 89, 0.3)',
   },
   scrollContent: {
     paddingHorizontal: Spacing.xl,
@@ -258,7 +503,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: Colors.card,
-    borderRadius: BorderRadius.lg,
+    borderRadius: BorderRadius.xl,
     borderWidth: 1,
     borderColor: Colors.border,
     padding: Spacing.base,
@@ -268,12 +513,15 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: Colors.textMuted,
     letterSpacing: 1.5,
+    fontWeight: '800',
+    fontSize: 10,
     marginBottom: Spacing.xs,
   },
   fareRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingVertical: 2,
   },
   fareLabel: {
     ...Typography.bodySmall,
@@ -302,16 +550,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingTop: Spacing.xs,
   },
   totalLabel: {
     ...Typography.body,
-    fontWeight: '700',
+    fontWeight: '800',
     color: Colors.text,
+  },
+  inclusiveText: {
+    ...Typography.caption,
+    color: Colors.textMuted,
+    fontSize: 10,
   },
   totalValue: {
     ...Typography.h2,
     color: Colors.primary,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   couponInputRow: {
     flexDirection: 'row',
@@ -328,66 +582,127 @@ const styles = StyleSheet.create({
     color: Colors.text,
     ...Typography.body,
   },
-  applyButton: {
+  applyBtn: {
     backgroundColor: Colors.primary,
     paddingHorizontal: Spacing.lg,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: BorderRadius.md,
   },
-  applyButtonText: {
+  applyBtnText: {
     ...Typography.caption,
     color: '#080808',
-    fontWeight: '700',
+    fontWeight: '800',
   },
-  couponMessage: {
+  promoFeedback: {
     ...Typography.caption,
     fontWeight: '600',
     marginTop: 2,
   },
-  methodItem: {
+  paymentTabs: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  paymentTabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.inputBackground,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.pill,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 4,
+  },
+  paymentTabBtnActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  paymentTabText: {
+    ...Typography.caption,
+    color: Colors.textSecondary,
+    fontWeight: '600',
+    fontSize: 11,
+  },
+  paymentTabTextActive: {
+    color: '#080808',
+    fontWeight: '800',
+  },
+  methodForm: {
+    gap: Spacing.xs,
+    paddingTop: Spacing.xs,
+  },
+  formInputLabel: {
+    ...Typography.caption,
+    color: Colors.textMuted,
+    fontSize: 9,
+    letterSpacing: 1,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+  inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.inputBackground,
     borderWidth: 1,
     borderColor: Colors.inputBorder,
     borderRadius: BorderRadius.md,
-    padding: Spacing.base,
-    gap: Spacing.md,
+    paddingHorizontal: Spacing.base,
+    height: 48,
+    gap: Spacing.sm,
   },
-  methodItemActive: {
-    borderColor: Colors.primary,
-    backgroundColor: 'rgba(212, 175, 55, 0.08)',
-  },
-  methodInfo: {
+  textInput: {
     flex: 1,
-  },
-  methodTitle: {
-    ...Typography.body,
-    fontWeight: '700',
     color: Colors.text,
+    ...Typography.body,
   },
-  methodSubtitle: {
+  upiBadgesRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
+  },
+  upiAppBadge: {
+    backgroundColor: 'rgba(212, 175, 55, 0.1)',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.xs,
+    borderWidth: 1,
+    borderColor: 'rgba(212, 175, 55, 0.25)',
+  },
+  upiAppText: {
     ...Typography.caption,
-    color: Colors.textSecondary,
+    color: Colors.primary,
+    fontSize: 10,
+    fontWeight: '600',
   },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: Colors.border,
-    justifyContent: 'center',
+  cardHalfRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  bankGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
+  },
+  bankItem: {
+    width: '48%',
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.inputBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.sm,
   },
-  radioActive: {
-    borderColor: Colors.primary,
-  },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Colors.primary,
+  bankText: {
+    ...Typography.caption,
+    color: Colors.text,
+    fontWeight: '600',
+    fontSize: 11,
   },
   bottomBar: {
     flexDirection: 'row',
@@ -402,28 +717,28 @@ const styles = StyleSheet.create({
   bottomTotalLabel: {
     ...Typography.caption,
     color: Colors.textMuted,
-    fontSize: 10,
+    fontSize: 9,
     letterSpacing: 1,
+    fontWeight: '700',
   },
   bottomTotalValue: {
     ...Typography.h2,
     color: Colors.primary,
-    fontWeight: '700',
+    fontWeight: '800',
   },
-  payButton: {
-    borderRadius: BorderRadius.md,
-    overflow: 'hidden',
-  },
-  payGradient: {
-    flexDirection: 'row',
+  processingBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
-    gap: Spacing.xs,
+    padding: Spacing.xl,
   },
-  payText: {
-    ...Typography.button,
-    color: '#080808',
-    fontWeight: '700',
+  processingCard: {
+    backgroundColor: Colors.card,
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
+    borderColor: Colors.borderGold,
+    padding: Spacing.xl,
+    alignItems: 'center',
   },
 });

@@ -1,40 +1,121 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
 import { useBookingStore } from '@/store/bookingStore';
+import { AddOnOption } from '@/types/booking';
+import { formatCurrency } from '@/utils/formatters';
+import { GoldenButton } from '@/components/common/GoldenButton';
 
-const ADD_ON_ITEMS = [
+interface AddOnCategory {
+  category: string;
+  items: AddOnOption[];
+}
+
+const ADD_ON_CATEGORIES: AddOnCategory[] = [
   {
-    id: 'addon_baggage',
-    title: 'Additional 20kg Baggage',
-    desc: 'Heavy luxury luggage allowance with priority baggage handling tags',
-    price: 85,
-    icon: 'briefcase',
+    category: 'EXTRA BAGGAGE PRIVILEGES',
+    items: [
+      {
+        id: 'addon_bag_10kg',
+        title: 'Extra 10kg Baggage Allowance',
+        description: 'Ideal for extended business or leisure shopping trips.',
+        price: 45,
+        icon: 'briefcase-outline',
+      },
+      {
+        id: 'addon_bag_20kg',
+        title: 'Heavy Royal 20kg Allowance',
+        description: 'Includes priority red baggage tags and direct car transfer.',
+        price: 85,
+        icon: 'archive-outline',
+      },
+    ],
   },
   {
-    id: 'addon_meal',
-    title: 'Michelin Star Chef Course',
-    desc: 'Four-course curated dining with French champagne and caviar',
-    price: 120,
-    icon: 'restaurant',
+    category: 'MICHELIN-INSPIRED DINING',
+    items: [
+      {
+        id: 'addon_meal_caviar',
+        title: 'Royal Caviar & Champagne Course',
+        description: 'Imperial Ossetra caviar paired with vintage Dom Pérignon.',
+        price: 120,
+        icon: 'wine-outline',
+      },
+      {
+        id: 'addon_meal_wagyu',
+        title: 'A5 Wagyu & Black Truffle Entrée',
+        description: 'Pan-seared Japanese Wagyu tenderloin with seasonal truffles.',
+        price: 95,
+        icon: 'restaurant-outline',
+      },
+      {
+        id: 'addon_meal_vegan',
+        title: 'Organic Botanical Vegan Feast',
+        description: 'Farm-to-table organic multi-course with rare tea pairings.',
+        price: 65,
+        icon: 'leaf-outline',
+      },
+    ],
   },
   {
-    id: 'addon_insurance',
-    title: 'Royal Travel Guard',
-    desc: 'Full medical coverage, luggage protection, and flight delay indemnity',
-    price: 45,
-    icon: 'shield-checkmark',
+    category: 'TRAVEL INSURANCE & SECURITY',
+    items: [
+      {
+        id: 'addon_insurance_guard',
+        title: 'Royal Travel Guard Comprehensive',
+        description: 'Full medical coverage up to $500,000, lost luggage indemnity, and zero-deductible cancellation protection.',
+        price: 45,
+        icon: 'shield-checkmark-outline',
+      },
+    ],
   },
   {
-    id: 'addon_priority',
-    title: 'VIP Fast Track & Lounge',
-    desc: 'Skip airport queues and relax in GoldenWing Private Suites Lounge',
-    price: 110,
-    icon: 'sparkles',
+    category: 'VIP AIRPORT TRANSFERS & BOARDING',
+    items: [
+      {
+        id: 'addon_vip_tarmac',
+        title: 'VIP Tarmac Chauffeur & Lounge Pass',
+        description: 'Private Maybach transfer directly from aircraft to GoldenWing Private Lounge.',
+        price: 110,
+        icon: 'car-sport-outline',
+      },
+      {
+        id: 'addon_fast_track',
+        title: 'Diplomatic Fast-Track Security',
+        description: 'Dedicated immigration lane clearance with zero airport queueing.',
+        price: 55,
+        icon: 'flash-outline',
+      },
+    ],
+  },
+  {
+    category: 'SPECIAL ASSISTANCE (COMPLIMENTARY)',
+    items: [
+      {
+        id: 'addon_assist_wheelchair',
+        title: 'Wheelchair & Mobility Escort',
+        description: 'Dedicated personal assistant from terminal entrance to suite.',
+        price: 0,
+        icon: 'accessibility-outline',
+      },
+      {
+        id: 'addon_assist_diet',
+        title: 'Custom Allergen-Free Preparation',
+        description: 'Direct galley briefing for strict gluten-free or allergen controls.',
+        price: 0,
+        icon: 'medkit-outline',
+      },
+    ],
   },
 ];
 
@@ -42,34 +123,46 @@ export default function AddOnsScreen() {
   const router = useRouter();
   const { toggleAddOn, selectedAddOns } = useBookingStore();
 
-  const [selectedIds, setSelectedIds] = useState<string[]>(['addon_insurance']);
+  // Active chosen add-on IDs
+  const [chosenIds, setChosenIds] = useState<string[]>(() => {
+    if (selectedAddOns.length > 0) {
+      return selectedAddOns.map((a) => a.id);
+    }
+    return ['addon_insurance_guard']; // Default recommended
+  });
 
-  const handleToggle = (item: typeof ADD_ON_ITEMS[0]) => {
-    setSelectedIds((prev) =>
-      prev.includes(item.id)
-        ? prev.filter((id) => id !== item.id)
-        : [...prev, item.id]
-    );
-    toggleAddOn({
-      id: item.id,
-      title: item.title,
-      description: item.desc,
-      price: item.price,
-      icon: item.icon,
+  const handleToggle = (item: AddOnOption) => {
+    setChosenIds((prev) => {
+      const exists = prev.includes(item.id);
+      if (exists) {
+        return prev.filter((id) => id !== item.id);
+      }
+      return [...prev, item.id];
     });
+
+    toggleAddOn(item);
   };
 
   const calculateAddOnsTotal = () => {
-    return ADD_ON_ITEMS.filter((item) => selectedIds.includes(item.id)).reduce(
-      (sum, item) => sum + item.price,
-      0
-    );
+    let total = 0;
+    ADD_ON_CATEGORIES.forEach((cat) => {
+      cat.items.forEach((item) => {
+        if (chosenIds.includes(item.id)) {
+          total += item.price;
+        }
+      });
+    });
+    return total;
+  };
+
+  const handleContinue = () => {
+    router.push('/payment');
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <LinearGradient
-        colors={['#141108', '#080808']}
+        colors={['#161309', '#080808']}
         style={StyleSheet.absoluteFill}
       />
 
@@ -79,88 +172,104 @@ export default function AddOnsScreen() {
           <TouchableOpacity
             onPress={() => router.back()}
             style={styles.backButton}
-            hitSlop={10}>
-            <Ionicons name="arrow-back" size={22} color={Colors.text} />
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+            <Ionicons name="arrow-back" size={20} color={Colors.text} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Tailor Your Flight</Text>
+
+          <View style={styles.headerTitleContainer}>
+            <Text style={styles.headerTitle}>Tailor Your Flight</Text>
+            <Text style={styles.headerSub}>Step 3 of 3 • Royal Add-ons</Text>
+          </View>
+
           <View style={{ width: 40 }} />
         </View>
 
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}>
-          <Text style={styles.sectionHeading}>RECOMMENDED LUXURY ADD-ONS</Text>
+          {ADD_ON_CATEGORIES.map((cat, catIdx) => (
+            <View key={catIdx} style={styles.categorySection}>
+              <Text style={styles.categoryTitle}>{cat.category}</Text>
 
-          {ADD_ON_ITEMS.map((item) => {
-            const isSelected = selectedIds.includes(item.id);
+              <View style={styles.itemsWrapper}>
+                {cat.items.map((item) => {
+                  const isSelected = chosenIds.includes(item.id);
 
-            return (
-              <TouchableOpacity
-                key={item.id}
-                onPress={() => handleToggle(item)}
-                activeOpacity={0.85}
-                style={[
-                  styles.card,
-                  isSelected && styles.cardSelected,
-                ]}>
-                <LinearGradient
-                  colors={isSelected ? ['#242014', '#181610'] : ['#181818', '#141414']}
-                  style={styles.cardGradient}>
-                  <View style={styles.cardLeft}>
-                    <View
+                  return (
+                    <TouchableOpacity
+                      key={item.id}
+                      onPress={() => handleToggle(item)}
+                      activeOpacity={0.85}
                       style={[
-                        styles.iconBadge,
-                        isSelected && styles.iconBadgeSelected,
+                        styles.itemCard,
+                        isSelected && styles.itemCardSelected,
                       ]}>
-                      <Ionicons
-                        name={item.icon as any}
-                        size={22}
-                        color={isSelected ? '#080808' : Colors.primary}
-                      />
-                    </View>
+                      <LinearGradient
+                        colors={
+                          isSelected
+                            ? ['#242014', '#181610']
+                            : ['#181818', '#141414']
+                        }
+                        style={styles.itemGradient}>
+                        <View style={styles.itemLeft}>
+                          <View
+                            style={[
+                              styles.iconBadge,
+                              isSelected && styles.iconBadgeSelected,
+                            ]}>
+                            <Ionicons
+                              name={item.icon as any}
+                              size={22}
+                              color={isSelected ? '#080808' : Colors.primary}
+                            />
+                          </View>
 
-                    <View style={styles.cardInfo}>
-                      <Text style={styles.cardTitle}>{item.title}</Text>
-                      <Text style={styles.cardDesc}>{item.desc}</Text>
-                      <Text style={styles.cardPrice}>+${item.price}</Text>
-                    </View>
-                  </View>
+                          <View style={styles.infoCol}>
+                            <Text style={styles.itemTitle}>{item.title}</Text>
+                            <Text style={styles.itemDesc}>{item.description}</Text>
+                            <Text style={styles.itemPrice}>
+                              {item.price > 0
+                                ? `+${formatCurrency(item.price)}`
+                                : 'Complimentary'}
+                            </Text>
+                          </View>
+                        </View>
 
-                  <View
-                    style={[
-                      styles.checkbox,
-                      isSelected && styles.checkboxSelected,
-                    ]}>
-                    {isSelected && (
-                      <Ionicons name="checkmark" size={16} color="#080808" />
-                    )}
-                  </View>
-                </LinearGradient>
-              </TouchableOpacity>
-            );
-          })}
+                        <View
+                          style={[
+                            styles.checkbox,
+                            isSelected && styles.checkboxSelected,
+                          ]}>
+                          {isSelected && (
+                            <Ionicons name="checkmark" size={16} color="#080808" />
+                          )}
+                        </View>
+                      </LinearGradient>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
         </ScrollView>
 
         {/* Bottom CTA Bar */}
         <View style={styles.bottomBar}>
           <View>
             <Text style={styles.addonsTotalLabel}>ADD-ONS TOTAL</Text>
-            <Text style={styles.addonsTotalPrice}>+${calculateAddOnsTotal()}</Text>
+            <Text style={styles.addonsTotalPrice}>
+              +{formatCurrency(calculateAddOnsTotal())}
+            </Text>
           </View>
 
-          <TouchableOpacity
-            onPress={() => router.push('/payment')}
-            activeOpacity={0.85}
-            style={styles.continueButton}>
-            <LinearGradient
-              colors={['#F5D76E', '#D4AF37', '#B38F1F']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.continueGradient}>
-              <Text style={styles.continueText}>Go to Payment</Text>
-              <Ionicons name="arrow-forward" size={16} color="#080808" />
-            </LinearGradient>
-          </TouchableOpacity>
+          <GoldenButton
+            title="Continue to Payment"
+            onPress={handleContinue}
+            rightIcon="lock-closed"
+            size="md"
+            style={{ width: 'auto', minWidth: 200 }}
+            fullWidth={false}
+          />
         </View>
       </View>
     </SafeAreaView>
@@ -177,12 +286,13 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.base,
     borderBottomWidth: 1,
     borderColor: Colors.border,
+    backgroundColor: '#0A0A0A',
   },
   backButton: {
     width: 40,
@@ -194,40 +304,58 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  headerTitleContainer: {
+    alignItems: 'center',
+  },
   headerTitle: {
     ...Typography.title,
     color: Colors.text,
+    fontWeight: '700',
+  },
+  headerSub: {
+    ...Typography.caption,
+    color: Colors.primary,
+    fontSize: 10,
+    marginTop: 2,
   },
   scrollContent: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.base,
     paddingBottom: Spacing.xxl,
-    gap: Spacing.md,
+    gap: Spacing.lg,
   },
-  sectionHeading: {
+  categorySection: {
+    gap: Spacing.sm,
+  },
+  categoryTitle: {
     ...Typography.caption,
     color: Colors.textMuted,
     letterSpacing: 1.5,
-    marginBottom: Spacing.xs,
+    fontWeight: '800',
+    fontSize: 10,
+    marginLeft: 2,
   },
-  card: {
+  itemsWrapper: {
+    gap: Spacing.sm,
+  },
+  itemCard: {
     borderRadius: BorderRadius.lg,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  cardSelected: {
+  itemCardSelected: {
     borderColor: Colors.primary,
   },
-  cardGradient: {
+  itemGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: Spacing.base,
   },
-  cardLeft: {
+  itemLeft: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: Spacing.md,
     flex: 1,
     paddingRight: Spacing.sm,
@@ -239,28 +367,29 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(212, 175, 55, 0.12)',
     justifyContent: 'center',
     alignItems: 'center',
+    marginTop: 2,
   },
   iconBadgeSelected: {
     backgroundColor: Colors.primary,
   },
-  cardInfo: {
+  infoCol: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
-  cardTitle: {
+  itemTitle: {
     ...Typography.body,
     fontWeight: '700',
     color: Colors.text,
   },
-  cardDesc: {
+  itemDesc: {
     ...Typography.caption,
     color: Colors.textSecondary,
     lineHeight: 16,
   },
-  cardPrice: {
+  itemPrice: {
     ...Typography.caption,
     color: Colors.primary,
-    fontWeight: '700',
+    fontWeight: '800',
     marginTop: 2,
   },
   checkbox: {
@@ -289,28 +418,13 @@ const styles = StyleSheet.create({
   addonsTotalLabel: {
     ...Typography.caption,
     color: Colors.textMuted,
-    fontSize: 10,
+    fontSize: 9,
     letterSpacing: 1,
+    fontWeight: '700',
   },
   addonsTotalPrice: {
-    ...Typography.h3,
+    ...Typography.h2,
     color: Colors.primary,
-    fontWeight: '700',
-  },
-  continueButton: {
-    borderRadius: BorderRadius.md,
-    overflow: 'hidden',
-  },
-  continueGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
-    gap: Spacing.xs,
-  },
-  continueText: {
-    ...Typography.button,
-    color: '#080808',
-    fontWeight: '700',
+    fontWeight: '800',
   },
 });
