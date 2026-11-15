@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -14,36 +14,66 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, BorderRadius } from '@/constants/theme';
 import { useAuthStore } from '@/store/authStore';
 import { useBookingStore } from '@/store/bookingStore';
+import { Airport, TravelClass } from '@/types/flight';
+import { AirportSelectorModal } from '@/components/home/AirportSelectorModal';
+import { PassengerClassModal } from '@/components/home/PassengerClassModal';
+import { DatePickerModal } from '@/components/home/DatePickerModal';
+import { PromotionsCarousel } from '@/components/home/PromotionsCarousel';
+import { PopularDestinations } from '@/components/home/PopularDestinations';
+import { RecentSearches } from '@/components/home/RecentSearches';
+import { GoldenButton } from '@/components/common/GoldenButton';
 
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuthStore();
-  const { searchParams, swapAirports } = useBookingStore();
+  const {
+    searchParams,
+    setSearchParams,
+    swapAirports,
+    addRecentSearch,
+  } = useBookingStore();
+
+  // Modals state
+  const [airportModalType, setAirportModalType] = useState<'origin' | 'destination' | null>(null);
+  const [showPassengerModal, setShowPassengerModal] = useState(false);
+  const [showDateModal, setShowDateModal] = useState(false);
+
+  // Time-based greeting helper
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'GOOD MORNING';
+    if (hour < 18) return 'GOOD AFTERNOON';
+    return 'GOOD EVENING';
+  };
 
   const handleSearchFlights = () => {
+    addRecentSearch(searchParams);
     router.push('/flight-search');
   };
+
+  const isRoundTrip = searchParams.tripType === 'round-trip';
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <LinearGradient
-        colors={['#141108', '#080808']}
+        colors={['#161309', '#080808']}
         style={StyleSheet.absoluteFill}
       />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-        {/* Personalized Top Bar */}
+        {/* Top Bar: Personalized Greeting & Profile */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.greetingSub}>WELCOME ABOARD</Text>
+            <Text style={styles.greetingSub}>{getGreeting()}</Text>
             <Text style={styles.userName}>{user?.name || 'Valued Guest'}</Text>
           </View>
 
           <TouchableOpacity
             onPress={() => router.push('/(tabs)/profile')}
-            style={styles.avatarContainer}>
+            style={styles.avatarContainer}
+            activeOpacity={0.8}>
             {user?.avatar ? (
               <Image source={{ uri: user.avatar }} style={styles.avatarImage} />
             ) : (
@@ -52,39 +82,71 @@ export default function HomeScreen() {
               </View>
             )}
             <View style={styles.royalBadge}>
-              <Ionicons name="shield" size={10} color="#080808" />
+              <Ionicons name="shield-checkmark" size={10} color="#080808" />
             </View>
           </TouchableOpacity>
         </View>
 
-        {/* Hero Flight Search Card Preview */}
+        {/* Flight Search Card */}
         <View style={styles.searchCard}>
           <LinearGradient
-            colors={['#1F1D17', '#151515']}
+            colors={['#201E17', '#151515', '#0F0E0B']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={styles.cardGradient}>
-            {/* Trip Type Selector */}
+            {/* Trip Type Toggle (One-Way vs Round-Trip) */}
             <View style={styles.tripTypeRow}>
-              <View style={styles.tripTypePill}>
-                <Text style={styles.tripTypeActiveText}>One Way</Text>
-              </View>
-              <View style={styles.tripTypeInactivePill}>
-                <Text style={styles.tripTypeInactiveText}>Round Trip</Text>
-              </View>
+              <TouchableOpacity
+                onPress={() => setSearchParams({ tripType: 'one-way' })}
+                style={[
+                  styles.tripTypePill,
+                  !isRoundTrip && styles.tripTypePillActive,
+                ]}>
+                <Text
+                  style={[
+                    styles.tripTypeText,
+                    !isRoundTrip && styles.tripTypeTextActive,
+                  ]}>
+                  One Way
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setSearchParams({ tripType: 'round-trip' })}
+                style={[
+                  styles.tripTypePill,
+                  isRoundTrip && styles.tripTypePillActive,
+                ]}>
+                <Text
+                  style={[
+                    styles.tripTypeText,
+                    isRoundTrip && styles.tripTypeTextActive,
+                  ]}>
+                  Round Trip
+                </Text>
+              </TouchableOpacity>
             </View>
 
-            {/* Airport Route Selector */}
+            {/* Airport Route Selector (From & To) */}
             <View style={styles.routeContainer}>
-              <View style={styles.airportBox}>
+              {/* Origin Airport */}
+              <TouchableOpacity
+                onPress={() => setAirportModalType('origin')}
+                activeOpacity={0.75}
+                style={styles.airportBox}>
+                <Text style={styles.airportBoxLabel}>FROM</Text>
                 <Text style={styles.airportCode}>{searchParams.origin.code}</Text>
                 <Text style={styles.airportCity} numberOfLines={1}>
                   {searchParams.origin.city}
                 </Text>
-              </View>
+              </TouchableOpacity>
 
+              {/* Swap Button */}
               <TouchableOpacity
                 onPress={swapAirports}
                 style={styles.swapButton}
-                activeOpacity={0.8}>
+                activeOpacity={0.8}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                 <LinearGradient
                   colors={['#F5D76E', '#D4AF37']}
                   style={styles.swapGradient}>
@@ -92,71 +154,124 @@ export default function HomeScreen() {
                 </LinearGradient>
               </TouchableOpacity>
 
-              <View style={[styles.airportBox, styles.airportBoxRight]}>
+              {/* Destination Airport */}
+              <TouchableOpacity
+                onPress={() => setAirportModalType('destination')}
+                activeOpacity={0.75}
+                style={[styles.airportBox, styles.airportBoxRight]}>
+                <Text style={styles.airportBoxLabel}>TO</Text>
                 <Text style={styles.airportCode}>{searchParams.destination.code}</Text>
                 <Text style={styles.airportCity} numberOfLines={1}>
                   {searchParams.destination.city}
                 </Text>
-              </View>
+              </TouchableOpacity>
             </View>
 
-            {/* Quick Details Row */}
-            <View style={styles.detailsRow}>
-              <View style={styles.detailItem}>
-                <Ionicons name="calendar-outline" size={16} color={Colors.primary} />
+            {/* Date Pickers */}
+            <TouchableOpacity
+              onPress={() => setShowDateModal(true)}
+              activeOpacity={0.75}
+              style={styles.selectorItem}>
+              <View style={styles.selectorLeft}>
+                <Ionicons name="calendar-outline" size={20} color={Colors.primary} />
                 <View>
-                  <Text style={styles.detailLabel}>DATE</Text>
-                  <Text style={styles.detailValue}>{searchParams.departureDate}</Text>
-                </View>
-              </View>
-
-              <View style={styles.detailItem}>
-                <Ionicons name="person-outline" size={16} color={Colors.primary} />
-                <View>
-                  <Text style={styles.detailLabel}>TRAVELLER</Text>
-                  <Text style={styles.detailValue}>
-                    {searchParams.passengers.adults} Adult • {searchParams.travelClass}
+                  <Text style={styles.selectorLabel}>TRAVEL DATE(S)</Text>
+                  <Text style={styles.selectorValue}>
+                    {searchParams.departureDate}
+                    {isRoundTrip && searchParams.returnDate
+                      ? `  →  ${searchParams.returnDate}`
+                      : '  (One Way)'}
                   </Text>
                 </View>
               </View>
-            </View>
+              <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+
+            {/* Passenger & Travel Class Selector */}
+            <TouchableOpacity
+              onPress={() => setShowPassengerModal(true)}
+              activeOpacity={0.75}
+              style={styles.selectorItem}>
+              <View style={styles.selectorLeft}>
+                <Ionicons name="people-outline" size={20} color={Colors.primary} />
+                <View>
+                  <Text style={styles.selectorLabel}>PASSENGERS & CABIN</Text>
+                  <Text style={styles.selectorValue}>
+                    {searchParams.passengers.adults} Adult
+                    {searchParams.passengers.children > 0
+                      ? `, ${searchParams.passengers.children} Child`
+                      : ''}
+                    {'  •  '}
+                    {searchParams.travelClass.replace('_', ' ').toUpperCase()}
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
 
             {/* Search Flights CTA Button */}
-            <TouchableOpacity
+            <GoldenButton
+              title="Search Available Flights"
               onPress={handleSearchFlights}
-              activeOpacity={0.85}
-              style={styles.searchButton}>
-              <LinearGradient
-                colors={['#F5D76E', '#D4AF37', '#B38F1F']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.searchGradient}>
-                <Ionicons name="search" size={18} color="#080808" />
-                <Text style={styles.searchButtonText}>Search Available Flights</Text>
-              </LinearGradient>
-            </TouchableOpacity>
+              leftIcon="search"
+              size="lg"
+            />
           </LinearGradient>
         </View>
 
-        {/* Quick Privilege Highlights */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>ROYAL PRIVILEGES</Text>
-          <Text style={styles.sectionBadge}>Tier 1</Text>
-        </View>
+        {/* Recent Searches */}
+        <RecentSearches />
 
-        <View style={styles.perksRow}>
-          <View style={styles.perkCard}>
-            <Ionicons name="star" size={20} color={Colors.primary} />
-            <Text style={styles.perkTitle}>Suite Class</Text>
-            <Text style={styles.perkDesc}>Private cabins with lie-flat double beds</Text>
-          </View>
-          <View style={styles.perkCard}>
-            <Ionicons name="shield-checkmark" size={20} color={Colors.primary} />
-            <Text style={styles.perkTitle}>Instant Guard</Text>
-            <Text style={styles.perkDesc}>Flexible cancellation & full refunds</Text>
-          </View>
-        </View>
+        {/* Promotional Offers Carousel */}
+        <PromotionsCarousel />
+
+        {/* Popular Destinations Showcase */}
+        <PopularDestinations />
       </ScrollView>
+
+      {/* Airport Selection Modal */}
+      <AirportSelectorModal
+        visible={Boolean(airportModalType)}
+        onClose={() => setAirportModalType(null)}
+        title={airportModalType === 'origin' ? 'Select Departure Airport' : 'Select Arrival Airport'}
+        selectedCode={airportModalType === 'origin' ? searchParams.origin.code : searchParams.destination.code}
+        onSelect={(airport: Airport) => {
+          if (airportModalType === 'origin') {
+            setSearchParams({ origin: airport });
+          } else {
+            setSearchParams({ destination: airport });
+          }
+        }}
+      />
+
+      {/* Passenger & Class Selection Modal */}
+      <PassengerClassModal
+        visible={showPassengerModal}
+        onClose={() => setShowPassengerModal(false)}
+        initialCounts={searchParams.passengers}
+        initialClass={searchParams.travelClass}
+        onApply={(counts, travelClass: TravelClass) => {
+          setSearchParams({
+            passengers: counts,
+            travelClass,
+          });
+        }}
+      />
+
+      {/* Date Picker Modal */}
+      <DatePickerModal
+        visible={showDateModal}
+        onClose={() => setShowDateModal(false)}
+        departureDate={searchParams.departureDate}
+        returnDate={searchParams.returnDate}
+        isRoundTrip={isRoundTrip}
+        onSelectDates={(dep, ret) => {
+          setSearchParams({
+            departureDate: dep,
+            returnDate: ret,
+          });
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -167,21 +282,22 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.base,
     paddingBottom: Spacing.xxl,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.xl,
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.base,
+    marginBottom: Spacing.lg,
   },
   greetingSub: {
     ...Typography.caption,
     color: Colors.primary,
     letterSpacing: 2,
     fontWeight: '700',
+    fontSize: 10,
   },
   userName: {
     ...Typography.h2,
@@ -219,52 +335,66 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   searchCard: {
+    marginHorizontal: Spacing.xl,
     borderRadius: BorderRadius.xl,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.25)',
-    marginBottom: Spacing.xxl,
+    borderColor: 'rgba(212, 175, 55, 0.35)',
+    marginBottom: Spacing.base,
   },
   cardGradient: {
-    padding: Spacing.xl,
-    gap: Spacing.lg,
+    padding: Spacing.lg,
+    gap: Spacing.md,
   },
   tripTypeRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
+    backgroundColor: '#121212',
+    padding: 3,
+    borderRadius: BorderRadius.pill,
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   tripTypePill: {
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.pill,
+  },
+  tripTypePillActive: {
     backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.pill,
   },
-  tripTypeActiveText: {
-    ...Typography.caption,
-    color: '#080808',
-    fontWeight: '700',
-  },
-  tripTypeInactivePill: {
-    backgroundColor: '#1E1E1E',
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.pill,
-  },
-  tripTypeInactiveText: {
+  tripTypeText: {
     ...Typography.caption,
     color: Colors.textSecondary,
+    fontWeight: '600',
+  },
+  tripTypeTextActive: {
+    color: '#080808',
+    fontWeight: '800',
   },
   routeContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: Spacing.xs,
+    backgroundColor: Colors.card,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.base,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   airportBox: {
     flex: 1,
   },
   airportBoxRight: {
     alignItems: 'flex-end',
+  },
+  airportBoxLabel: {
+    ...Typography.caption,
+    color: Colors.textMuted,
+    letterSpacing: 1,
+    fontSize: 9,
+    fontWeight: '700',
   },
   airportCode: {
     ...Typography.h1,
@@ -277,7 +407,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   swapButton: {
-    marginHorizontal: Spacing.md,
+    marginHorizontal: Spacing.sm,
   },
   swapGradient: {
     width: 38,
@@ -286,87 +416,31 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  detailsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    paddingVertical: Spacing.md,
-  },
-  detailItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  detailLabel: {
-    ...Typography.caption,
-    color: Colors.textMuted,
-    letterSpacing: 1,
-  },
-  detailValue: {
-    ...Typography.bodySmall,
-    color: Colors.text,
-    fontWeight: '600',
-  },
-  searchButton: {
-    borderRadius: BorderRadius.md,
-    overflow: 'hidden',
-  },
-  searchGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: Spacing.base,
-    gap: Spacing.sm,
-  },
-  searchButtonText: {
-    ...Typography.button,
-    color: '#080808',
-    fontWeight: '700',
-  },
-  sectionHeader: {
+  selectorItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.base,
-  },
-  sectionTitle: {
-    ...Typography.title,
-    color: Colors.text,
-    letterSpacing: 1,
-  },
-  sectionBadge: {
-    ...Typography.caption,
-    color: Colors.primary,
-    borderWidth: 1,
-    borderColor: Colors.borderGold,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
-    borderRadius: BorderRadius.pill,
-  },
-  perksRow: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-  },
-  perkCard: {
-    flex: 1,
     backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
     borderRadius: BorderRadius.lg,
     padding: Spacing.base,
-    gap: Spacing.xs,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
-  perkTitle: {
-    ...Typography.body,
-    fontWeight: '600',
-    color: Colors.text,
-    marginTop: Spacing.xs,
+  selectorLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
   },
-  perkDesc: {
+  selectorLabel: {
     ...Typography.caption,
-    color: Colors.textSecondary,
-    lineHeight: 16,
+    color: Colors.textMuted,
+    fontSize: 9,
+    letterSpacing: 1,
+  },
+  selectorValue: {
+    ...Typography.body,
+    fontWeight: '700',
+    color: Colors.text,
+    marginTop: 2,
   },
 });
