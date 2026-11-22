@@ -35,7 +35,7 @@ export default function SplashScreen() {
         if (!isOnboarded) {
           router.replace('/(auth)/onboarding');
         } else if (isAuthenticated) {
-          router.replace('/(tabs)/index');
+          router.replace('/(tabs)/home');
         } else {
           router.replace('/(auth)/login');
         }

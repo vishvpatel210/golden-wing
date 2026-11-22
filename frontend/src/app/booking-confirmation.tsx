@@ -16,7 +16,7 @@ export default function BookingConfirmationScreen() {
 
   const handleDone = () => {
     resetBookingFlow();
-    router.replace('/(tabs)/index');
+    router.replace('/(tabs)/home');
   };
 
   const handleDownloadPDF = () => {

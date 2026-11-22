@@ -66,7 +66,7 @@ export default function RegisterScreen() {
       });
 
       await login(token, user);
-      router.replace('/(tabs)/index');
+      router.replace('/(tabs)/home');
     } catch {
       setAuthError('Registration could not be completed. Please try again.');
     } finally {

@@ -47,7 +47,7 @@ export default function LoginScreen() {
     try {
       const { token, user } = await authService.login(data.email, data.password);
       await login(token, user);
-      router.replace('/(tabs)/index');
+      router.replace('/(tabs)/home');
     } catch {
       setAuthError('Invalid credentials. Please verify your email and password.');
     } finally {
@@ -60,7 +60,7 @@ export default function LoginScreen() {
     try {
       const { token, user } = await authService.login('alexander.wright@goldenwing.luxury', 'Password123#');
       await login(token, user);
-      router.replace('/(tabs)/index');
+      router.replace('/(tabs)/home');
     } finally {
       setIsSubmitting(false);
     }
