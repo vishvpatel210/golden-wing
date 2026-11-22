@@ -1,8 +1,9 @@
 import axios from 'axios';
 import { storage } from '@/utils/storage';
 
-// In development, default to local backend URL (configurable via env)
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api';
+// Default to production deployed Render backend (or local if configured via env)
+const API_BASE_URL =
+  process.env.EXPO_PUBLIC_API_URL || 'https://golden-wing-1.onrender.com/api';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,

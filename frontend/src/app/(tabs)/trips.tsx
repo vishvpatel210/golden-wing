@@ -160,7 +160,7 @@ export default function MyTripsScreen() {
       `Please contact your 24/7 Royal Concierge or select a new date for PNR ${pnr} with zero change fee.`,
       [
         { text: 'Dismiss', style: 'cancel' },
-        { text: 'Search New Dates', onPress: () => router.push('/(tabs)/index') },
+        { text: 'Search New Dates', onPress: () => router.push('/(tabs)/home') },
       ]
     );
   };
@@ -210,7 +210,7 @@ export default function MyTripsScreen() {
                 : `No flights found in your ${activeTab} history.`
             }
             actionTitle={activeTab === 'upcoming' ? 'Book a Flight' : undefined}
-            onAction={activeTab === 'upcoming' ? () => router.push('/(tabs)/index') : undefined}
+            onAction={activeTab === 'upcoming' ? () => router.push('/(tabs)/home') : undefined}
           />
         ) : (
           <ScrollView
@@ -325,7 +325,7 @@ export default function MyTripsScreen() {
                       </>
                     ) : (
                       <TouchableOpacity
-                        onPress={() => router.push('/(tabs)/index')}
+                        onPress={() => router.push('/(tabs)/home')}
                         style={styles.rebookButton}>
                         <Ionicons name="repeat" size={16} color={Colors.primary} />
                         <Text style={styles.rebookText}>Book Similar Route</Text>
